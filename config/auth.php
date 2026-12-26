@@ -124,4 +124,16 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | PIN Reset by OTP
+    |--------------------------------------------------------------------------
+    |
+    | Keep this off until OTPs are really sent by SMS. While it is off, support
+    | resets PINs with "php artisan user:reset-pin {phone}".
+    |
+    */
+
+    'pin_reset_otp_enabled' => env('PIN_RESET_OTP_ENABLED', false),
+
 ];

@@ -31,10 +31,14 @@ Route::prefix('v1')->group(function () {
     // User Authentication Routes (Mobile - Phone + PIN)
     Route::prefix('user')->group(function () {
         Route::post('/register', [UserAuthController::class, 'register']);
-        Route::post('/login', [UserAuthController::class, 'login']);
-        Route::post('/request-pin-reset-otp', [UserAuthController::class, 'requestPinResetOtp']);
-        Route::post('/verify-otp', [UserAuthController::class, 'verifyOtp']);
-        Route::post('/reset-pin', [UserAuthController::class, 'resetPin']);
+        Route::post('/login', [UserAuthController::class, 'login'])->middleware('throttle:10,1,user-login');
+
+        // Off until OTPs can be sent by SMS (config auth.pin_reset_otp_enabled)
+        Route::middleware(['pin-reset-otp', 'throttle:5,1,pin-reset'])->group(function () {
+            Route::post('/request-pin-reset-otp', [UserAuthController::class, 'requestPinResetOtp']);
+            Route::post('/verify-otp', [UserAuthController::class, 'verifyOtp']);
+            Route::post('/reset-pin', [UserAuthController::class, 'resetPin']);
+        });
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [UserAuthController::class, 'logout']);
@@ -44,8 +48,7 @@ Route::prefix('v1')->group(function () {
 
     // Staff Authentication Routes (Email-based)
     Route::prefix('staff')->group(function () {
-        Route::post('/register', [StaffAuthController::class, 'register']);
-        Route::post('/login', [StaffAuthController::class, 'login']);
+        Route::post('/login', [StaffAuthController::class, 'login'])->middleware('throttle:10,1,staff-login');
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [StaffAuthController::class, 'logout']);

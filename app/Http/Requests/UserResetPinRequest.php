@@ -22,7 +22,7 @@ class UserResetPinRequest extends FormRequest
             'phone'       => 'required|string|exists:users,phone|regex:/^[0-9]{10,15}$/',
             'new_pin'     => 'required|string|min:4|max:8|regex:/^\d+$/',
             'confirm_pin' => 'required|string|same:new_pin',
-            'otp'         => 'nullable|string|size:6',
+            'otp'         => 'required|string|size:6',
         ];
     }
 
@@ -41,6 +41,7 @@ class UserResetPinRequest extends FormRequest
             'new_pin.regex'        => 'New PIN must contain only digits.',
             'confirm_pin.required' => 'Confirm PIN is required.',
             'confirm_pin.same'     => 'PIN and confirm PIN must match.',
+            'otp.required'         => 'OTP is required.',
             'otp.size'             => 'OTP must be 6 digits.',
         ];
     }

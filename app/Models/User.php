@@ -8,13 +8,13 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'phone', 'pin', 'is_active', 'trust_score', 'trust_level'])]
+#[Fillable(['name', 'phone', 'pin', 'is_active', 'trust_score', 'trust_level', 'login_attempts', 'last_login_attempt'])]
 #[Hidden(['pin'])]
 class User extends Authenticatable
 {
     use HasFactory, Notifiable, HasApiTokens;
 
-    public $dontLog = ['is_active', 'pin', 'remember_token'];
+    public $dontLog = ['is_active', 'pin', 'remember_token', 'login_attempts', 'last_login_attempt'];
 
     protected function casts(): array
     {

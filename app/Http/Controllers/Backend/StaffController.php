@@ -55,7 +55,7 @@ class StaffController extends Controller
     {
         $validated = $request->validate([
             'name'     => 'required|string',
-            'email'    => 'required|email|unique:staff,email',
+            'email'    => 'required|email|unique:staffs,email',
             'password' => 'required|string|min:8',
             'roles'    => 'required|array',
             'roles.*'  => 'exists:roles,id',
@@ -70,7 +70,7 @@ class StaffController extends Controller
     {
         $validated = $request->validate([
             'name'     => 'required|string',
-            'email'    => 'required|email|unique:staff,email,' . $id,
+            'email'    => 'required|email|unique:staffs,email,' . $id,
             'password' => 'nullable|string|min:8',
             'roles'    => 'required|array',
             'roles.*'  => 'exists:roles,id',

@@ -73,13 +73,12 @@ class UserAuthController extends Controller
 
         $otp = $this->otpService->generateOtpForPinReset($request->input('phone'));
 
-        // In production, send OTP via SMS
-        // SmsService::send($request->input('phone'), "Your OTP is: {$otp->otp}");
+        // TODO: send $otp->otp by SMS here before enabling auth.pin_reset_otp_enabled.
+        // Never return the OTP in the response.
 
         return ApiResponse::success(
             [
                 'phone'      => $request->input('phone'),
-                'otp'        => $otp->otp, // Remove in production
                 'expires_at' => $otp->expires_at,
             ],
             'OTP sent successfully'
@@ -94,7 +93,7 @@ class UserAuthController extends Controller
         $phone = $request->input('phone');
         $otp   = $request->input('otp');
 
-        if ($otp && ! $this->otpService->verifyOtp($phone, $otp)) {
+        if (! $this->otpService->verifyOtp($phone, $otp)) {
             return ApiResponse::error('Invalid or expired OTP', null, 400);
         }
 
@@ -109,8 +108,8 @@ class UserAuthController extends Controller
         $phone = $request->input('phone');
         $otp   = $request->input('otp');
 
-        if ($otp && ! $this->otpService->verifiedOtp($phone, $otp)) {
-            return ApiResponse::error('OTP expired', null, 400);
+        if (! $this->otpService->verifiedOtp($phone, $otp)) {
+            return ApiResponse::error('Invalid or expired OTP', null, 400);
         }
 
         $user = $this->userAuthService->resetPin($phone, $request->input('new_pin'));
@@ -118,6 +117,8 @@ class UserAuthController extends Controller
         if (! $user) {
             return ApiResponse::error('User not found', null, 404);
         }
+
+        $this->otpService->deleteOtps($phone);
 
         return ApiResponse::success(new UserResource($user), 'PIN reset successfully');
     }

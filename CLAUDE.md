@@ -70,7 +70,10 @@ Put a static route segment (e.g. `trips/active`) before a `{id}` route.
 | Staff (panel) | `Staff` | email + password | session guard `staff` (`config/auth.php`) |
 
 - Login throttle: 5 failed attempts lock the account for 15 minutes (`login_attempts`, `last_login_attempt`).
-- PIN reset: `OtpService` → `otp_verifications` (`request-pin-reset-otp` → `verify-otp` → `reset-pin`).
+- Login and PIN reset routes also have a per-IP `throttle` with its own prefix per purpose.
+- Staff accounts are created only in the admin panel. There is no public staff registration.
+- PIN reset by OTP is **off** (`auth.pin_reset_otp_enabled`, 503 from `EnsurePinResetOtpEnabled`) until SMS sending exists. Never return the OTP in a response. Support resets PINs with `php artisan user:reset-pin {phone}` after a WhatsApp request from the registered number.
+- OTP flow when enabled: `OtpService` → `otp_verifications` (`request-pin-reset-otp` → `verify-otp` → `reset-pin`). The OTP is required and works once.
 - RBAC: `roles`, `permissions`, `role_permission`, `staff_role`. `Staff::hasRole()` and `hasPermission()` back the `role:` and `permission:` middleware aliases. **Only `Staff` has these methods.** A `User` token on a `role:` route will error.
 - Suggestion endpoints call `SuggestionService::validateUser($request)` to make sure the caller is a `User`.
 

@@ -8,13 +8,13 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'is_active'])]
+#[Fillable(['name', 'email', 'password', 'is_active', 'login_attempts', 'last_login_attempt'])]
 #[Hidden(['password'])]
 class Staff extends Authenticatable
 {
     use HasFactory, Notifiable, HasApiTokens;
 
-    public $dontLog = ['is_active', 'password', 'remember_token'];
+    public $dontLog = ['is_active', 'password', 'remember_token', 'login_attempts', 'last_login_attempt'];
 
     protected $table = 'staffs';
 

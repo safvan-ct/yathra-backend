@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role'       => \App\Http\Middleware\CheckRole::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
+            'pin-reset-otp' => \App\Http\Middleware\EnsurePinResetOtpEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

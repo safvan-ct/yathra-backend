@@ -20,7 +20,7 @@ class UserVerifyOtpRequest extends FormRequest
     {
         return [
             'phone' => 'required|string|exists:users,phone|regex:/^[0-9]{10,15}$/',
-            'otp'   => 'nullable|string|size:6',
+            'otp'   => 'required|string|size:6',
         ];
     }
 
@@ -33,6 +33,7 @@ class UserVerifyOtpRequest extends FormRequest
             'phone.required' => 'Phone number is required.',
             'phone.exists'   => 'Phone number not found.',
             'phone.regex'    => 'Phone number must be 10-15 digits.',
+            'otp.required'   => 'OTP is required.',
             'otp.size'       => 'OTP must be 6 digits.',
         ];
     }

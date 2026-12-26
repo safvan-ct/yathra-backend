@@ -251,38 +251,6 @@
             "name": "Staff Auth",
             "item": [
                 {
-                    "name": "Register Staff",
-                    "request": {
-                        "method": "POST",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"name\": \"John Admin\",\n    \"email\": \"admin@example.com\",\n    \"password\": \"password123\",\n    \"role\": \"admin\"\n}"
-                        },
-                        "url": {
-                            "raw": "{{base_url}}/api/v1/staff/register",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "v1",
-                                "staff",
-                                "register"
-                            ]
-                        }
-                    }
-                },
-                {
                     "name": "Login Staff",
                     "request": {
                         "method": "POST",

@@ -55,7 +55,7 @@ class UserAuthService
     }
 
     /**
-     * Reset PIN for a user.
+     * Reset PIN for a user, clear the login lockout and log out all devices.
      */
     public function resetPin(string $phone, string $newPin): ?User
     {
@@ -65,7 +65,9 @@ class UserAuthService
             return null;
         }
 
-        return $this->userRepository->update($user->id, ['pin' => Hash::make($newPin)]);
+        $user->tokens()->delete();
+
+        return $this->userRepository->update($user->id, ['pin' => Hash::make($newPin), 'login_attempts' => 0]);
     }
 
     /**

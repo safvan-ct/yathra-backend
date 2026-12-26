@@ -16,7 +16,7 @@ class OtpService
             ->where('is_verified', false)
             ->delete();
 
-        $otp = rand(100000, 999999);
+        $otp = random_int(100000, 999999);
 
         return OtpVerification::create([
             'phone'      => $phone,
@@ -66,6 +66,14 @@ class OtpService
         }
 
         return true;
+    }
+
+    /**
+     * Delete all OTPs of a phone, so a used OTP cannot be reused.
+     */
+    public function deleteOtps(string $phone, string $type = 'pin_reset'): void
+    {
+        OtpVerification::where('phone', $phone)->where('type', $type)->delete();
     }
 
     /**

@@ -12,20 +12,6 @@ class StaffAuthService
         protected StaffRepositoryInterface $staffRepository
     ) {}
 
-    public function register(string $name, string $email, string $password, int $roleId): Staff
-    {
-        $staff = $this->staffRepository->create([
-            'name'     => $name,
-            'email'    => $email,
-            'password' => Hash::make($password),
-        ]);
-
-        // Attach role to staff
-        $staff->roles()->attach($roleId);
-
-        return $staff;
-    }
-
     public function login(string $email, string $password): ?string
     {
         $staff = $this->staffRepository->findByEmail($email);
