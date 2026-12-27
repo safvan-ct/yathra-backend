@@ -66,7 +66,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=5" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=6" />
 
     @stack('styles')
 </head>

@@ -2,10 +2,13 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
+use App\Models\Bus;
+use App\Models\TransitRoute;
+use App\Models\Trip;
 use App\Services\BusService;
 use App\Services\TransitRouteService;
 use App\Services\TripService;
-use Carbon\Carbon;
+use App\Support\TripTimetable;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -17,12 +20,26 @@ class TripController extends Controller
         protected TransitRouteService $routeService
     ) {}
 
+    /** With ?bus_id: the bus's timetable page. Without: every trip in one table. */
     public function index(Request $request)
     {
-        $busId = $request->query('bus_id');
-        $bus   = $busId ? $this->busService->get($busId) : null;
+        if ($request->filled('bus_id')) {
+            $bus = Bus::with('operator')->find($request->integer('bus_id'));
+            abort_if(! $bus, 404);
 
-        return view('backend.trips.index', compact('bus', 'busId'));
+            return view('backend.trips.timetable', ['bus' => $bus] + TripTimetable::forBus($bus->id));
+        }
+
+        return view('backend.trips.index');
+    }
+
+    /** HTML partial: day bar + trip list for one bus (reloaded after every change). */
+    public function list(int $busId)
+    {
+        $bus = Bus::find($busId);
+        abort_if(! $bus, 404);
+
+        return view('backend.trips.partials.list', ['bus' => $bus] + TripTimetable::forBus($bus->id));
     }
 
     public function datatable(Request $request)
@@ -36,96 +53,170 @@ class TripController extends Controller
 
         return DataTables::of($query)
             ->addIndexColumn()
-            ->addColumn('origin_name', function ($row) {
-                return $row->route->origin->name ?? 'N/A';
-            })
-            ->addColumn('destination_name', function ($row) {
-                return $row->route->destination->name ?? 'N/A';
-            })
-            ->addColumn('route_name', function ($row) {
-                return $row->route->route_code ?? 'N/A';
-            })
-            ->addColumn('bus_number', function ($row) {
-                return $row->bus->bus_number ?? 'N/A';
-            })
-            ->addColumn('departure', function ($row) {
-                return Carbon::parse($row->departure_time)->format('h:i a');
-            })
-            ->addColumn('arrival', function ($row) {
-                return Carbon::parse($row->arrival_time)->format('h:i a');
-            })
-            ->addColumn('status', function ($row) {
-                $checked = $row->is_active ? 'checked' : '';
-                return '<div class="form-check form-switch cursor-pointer">
-                            <input class="form-check-input" type="checkbox" ' . $checked . ' onclick="toggleActive(\'' . route('backend.trips.toggle-status', $row->id) . '\')">
-                        </div>';
-            })
-            ->addColumn('action', function ($row) {
-                $busQuery = $row->bus_id ? '?bus_id=' . $row->bus_id : '';
-                return '<div class="btn-group">
-                            <button class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(' . $row->id . ', \'' . $busQuery . '\')"><i class="ti ti-edit"></i></button>
-                            <button class="btn btn-sm btn-light-danger" title="Delete" aria-label="Delete" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
-                        </div>';
-            })
-            ->rawColumns(['status', 'action'])
+            ->addColumn('bus_label', fn ($row) => e(($row->bus->bus_name ?? '?') . ' · ' . ($row->bus->bus_number ?? '')))
+            ->addColumn('time', fn ($row) => substr($row->departure_time, 0, 5) . ' → ' . substr($row->arrival_time, 0, 5))
+            ->addColumn('route_label', fn ($row) => e(($row->route->origin->name ?? '?') . ' → ' . ($row->route->destination->name ?? '?')))
+            ->addColumn('days_label', fn ($row) => TripTimetable::daysLabel((array) $row->days_of_week))
+            ->addColumn('status_pill', fn ($row) => view('backend.trips.partials.status', ['status' => $row->status])->render())
+            ->addColumn('action', fn ($row) => '<a class="btn btn-sm btn-light-primary" href="' . route('backend.trips.index', ['bus_id' => $row->bus_id]) . '" title="Open timetable" aria-label="Open timetable"><i class="ti ti-calendar-time"></i></a>')
+            ->rawColumns(['status_pill', 'action'])
             ->make(true);
     }
 
+    /**
+     * Side-panel form. Modes (query): copy_of={id}&mode=duplicate|return.
+     *  - duplicate: same route/days/status, departure left for the user, duration kept
+     *  - return: reverse route, departs after the source's arrival + layover
+     */
     public function form(Request $request, $id = 0)
     {
-        $trip   = $id > 0 ? $this->tripService->get($id) : null;
-        $busId  = $request->query('bus_id', $trip?->bus_id);
-        $buses  = $this->busService->list(['is_active' => true], 1000)->getCollection();
-        $routes = $this->routeService->list(['is_active' => true], 1000)->getCollection();
+        $trip  = $id > 0 ? $this->tripService->get((int) $id) : null;
+        $busId = (int) ($trip?->bus_id ?? $request->query('bus_id'));
+        $mode  = $trip ? 'edit' : 'create';
 
-        return view('backend.trips.form', compact('trip', 'id', 'busId', 'buses', 'routes'));
+        $prefill = [
+            'route'     => $trip?->route,
+            'departure' => $trip ? substr($trip->departure_time, 0, 5) : '',
+            'arrival'   => $trip ? substr($trip->arrival_time, 0, 5) : '',
+            'days'      => $trip ? array_map('intval', (array) $trip->days_of_week) : [1, 1, 1, 1, 1, 1, 1],
+            'status'    => $trip->status ?? 'Active',
+            'is_active' => $trip ? (bool) $trip->is_active : true,
+            'duration'  => null,
+            'layover'   => 15,
+        ];
+        $source = null;
+        $noReverse = false;
+
+        if (! $trip && $request->filled('copy_of') && ($source = $this->tripService->get($request->integer('copy_of')))) {
+            $busId    = $source->bus_id;
+            $mode     = $request->query('mode') === 'return' ? 'return' : 'duplicate';
+            $duration = TripTimetable::minutes($source->arrival_time) - TripTimetable::minutes($source->departure_time);
+
+            $prefill['days']     = array_map('intval', (array) $source->days_of_week);
+            $prefill['status']   = $source->status === 'Cancelled' ? 'Active' : $source->status;
+            $prefill['duration'] = $duration;
+
+            if ($mode === 'duplicate') {
+                $prefill['route'] = $source->route;
+            } else {
+                $prefill['route'] = $this->reverseRoute($source->route);
+                $noReverse        = ! $prefill['route'];
+                $dep              = TripTimetable::minutes($source->arrival_time) + $prefill['layover'];
+                if ($dep + $duration < 24 * 60) {
+                    $prefill['departure'] = TripTimetable::hhmm($dep);
+                    $prefill['arrival']   = TripTimetable::hhmm($dep + $duration);
+                }
+            }
+        }
+
+        $prefill['route']?->loadMissing(['origin', 'destination']);
+
+        return view('backend.trips.form', compact('trip', 'busId', 'mode', 'prefill', 'source', 'noReverse'));
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'bus_id'         => 'required|exists:buses,id',
-            'route_id'       => 'required|exists:routes,id',
-            'departure_time' => 'required',
-            'arrival_time'   => 'required',
-            //'days_of_week'   => 'nullable|array',
-            'is_active'      => 'boolean',
-        ]);
+        $trip = $this->tripService->create($this->validated($request));
 
-        $validated['days_of_week'] = [1, 1, 1, 1, 1, 1, 1];
-
-        $this->tripService->create($validated);
-
-        return response()->json(['message' => 'Trip created successfully']);
+        return response()->json(['message' => 'Trip added', 'id' => $trip->id]);
     }
 
     public function update(Request $request, $id)
     {
-        $validated = $request->validate([
+        $trip = $this->tripService->update((int) $id, $this->validated($request));
+        abort_if(! $trip, 404);
+
+        return response()->json(['message' => 'Trip updated']);
+    }
+
+    public function repeat(Request $request)
+    {
+        $v = $request->validate([
             'bus_id'         => 'required|exists:buses,id',
             'route_id'       => 'required|exists:routes,id',
-            'departure_time' => 'required',
-            'arrival_time'   => 'required',
-            //'days_of_week'   => 'nullable|array',
-            'is_active'      => 'boolean',
-        ]);
+            'first'          => 'required|date_format:H:i',
+            'length'         => 'required|integer|min:1|max:1200',
+            'every'          => 'required|integer|min:5|max:720',
+            'until'          => 'required|date_format:H:i',
+            'days_of_week'   => 'required|array|size:7',
+            'days_of_week.*' => 'in:0,1',
+            'status'         => 'required|in:Active,Delayed,Cancelled',
+        ], $this->messages());
+        $this->assertSomeDay($v['days_of_week']);
 
-        $this->tripService->update($id, $validated);
+        $created = $this->tripService->createRepeating(
+            ['bus_id' => $v['bus_id'], 'route_id' => $v['route_id'], 'days_of_week' => $v['days_of_week'], 'status' => $v['status'], 'is_active' => true],
+            $v['first'], (int) $v['length'], (int) $v['every'], $v['until']
+        );
 
-        return response()->json(['message' => 'Trip updated successfully']);
+        return response()->json(['message' => count($created) . ' trips added', 'count' => count($created)]);
     }
 
     public function toggleStatus(Request $request, $id)
     {
-        $trip = $this->tripService->get($id);
-        $this->tripService->update($id, ['is_active' => ! $trip->is_active]);
+        $trip = $this->tripService->get((int) $id);
+        abort_if(! $trip, 404);
+        $this->tripService->update((int) $id, ['is_active' => ! $trip->is_active]);
 
-        return response()->json(['message' => 'Trip status updated successfully']);
+        return response()->json(['message' => $trip->is_active ? 'Trip hidden from the app' : 'Trip shown in the app']);
     }
 
     public function destroy($id)
     {
-        $this->tripService->delete($id);
-        return response()->json(['message' => 'Trip deleted successfully']);
+        $this->tripService->delete((int) $id);
+
+        return response()->json(['message' => 'Trip deleted']);
+    }
+
+    protected function validated(Request $request): array
+    {
+        $v = $request->validate([
+            'bus_id'         => 'required|exists:buses,id',
+            'route_id'       => 'required|exists:routes,id',
+            'departure_time' => 'required|date_format:H:i',
+            'arrival_time'   => 'required|date_format:H:i',
+            'days_of_week'   => 'required|array|size:7',
+            'days_of_week.*' => 'in:0,1',
+            'status'         => 'required|in:Active,Delayed,Cancelled',
+            'is_active'      => 'boolean',
+        ], $this->messages());
+        $this->assertSomeDay($v['days_of_week']);
+
+        $v['days_of_week'] = array_map('intval', array_values($v['days_of_week']));
+        $v['is_active']    = $request->boolean('is_active');
+
+        return $v;
+    }
+
+    protected function assertSomeDay(array $days): void
+    {
+        if (! in_array(1, array_map('intval', $days), true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['days_of_week' => ['Pick at least one day the trip runs.']]);
+        }
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'route_id.required'        => 'Pick a route.',
+            'departure_time.required'  => 'Enter the departure time.',
+            'arrival_time.required'    => 'Enter the arrival time.',
+            'first.required'           => 'Enter the first departure.',
+            'until.required'           => 'Enter the last departure.',
+        ];
+    }
+
+    /** Same stations swapped; prefer the same variant, then any active route. */
+    protected function reverseRoute(?TransitRoute $route): ?TransitRoute
+    {
+        if (! $route) {
+            return null;
+        }
+
+        return TransitRoute::where('origin_id', $route->destination_id)
+            ->where('destination_id', $route->origin_id)
+            ->where('is_active', true)
+            ->orderByRaw('CASE WHEN path_signature = ? THEN 0 ELSE 1 END', [$route->path_signature])
+            ->first();
     }
 }

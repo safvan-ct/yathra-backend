@@ -127,6 +127,8 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
         Route::get('/', [TripController::class, 'index'])->name('index');
         Route::get('/datatable', [TripController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [TripController::class, 'form'])->name('form');
+        Route::get('/bus/{busId}/list', [TripController::class, 'list'])->whereNumber('busId')->name('list');
+        Route::post('/repeat', [TripController::class, 'repeat'])->name('repeat');
         Route::post('/', [TripController::class, 'store'])->name('store');
         Route::put('/{id}', [TripController::class, 'update'])->name('update');
         Route::patch('/toggle-status/{id}', [TripController::class, 'toggleStatus'])->name('toggle-status');

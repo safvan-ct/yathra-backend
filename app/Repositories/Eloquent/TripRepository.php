@@ -85,7 +85,11 @@ class TripRepository implements TripRepositoryInterface
         return $query->exists();
     }
 
-    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, ?int $excludeId = null): bool
+    /**
+     * Same bus, overlapping times, and (when $days is given) at least one run day in common.
+     * Trips on different days (e.g. Mon–Fri vs weekends) at the same time do not clash.
+     */
+    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, ?int $excludeId = null, ?array $days = null): bool
     {
         $query = Trip::query()
             ->where('bus_id', $busId)
@@ -97,7 +101,19 @@ class TripRepository implements TripRepositoryInterface
             $query->where('id', '!=', $excludeId);
         }
 
-        return $query->exists();
+        if ($days === null) {
+            return $query->exists();
+        }
+
+        return $query->get(['id', 'days_of_week'])->contains(function ($trip) use ($days) {
+            $other = (array) $trip->days_of_week;
+            for ($i = 0; $i < 7; $i++) {
+                if (! empty($days[$i]) && ! empty($other[$i])) {
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
     public function tripBusesByWaitTime(int $from, int $to)

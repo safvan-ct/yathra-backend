@@ -11,7 +11,7 @@ interface TripRepositoryInterface
     public function delete(int $id);
 
     public function existsDuplicate(int $busId, int $routeId, string $departureTime, ?int $excludeId = null): bool;
-    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, ?int $excludeId = null): bool;
+    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, ?int $excludeId = null, ?array $days = null): bool;
 
     public function tripBusesByWaitTime(int $from, int $to);
     public function tripBusesWithoutWait(int $from, int $to);
