@@ -535,4 +535,50 @@ class TripRepository implements TripRepositoryInterface
             ->orderBy('departure_time_raw')
             ->get();
     }
+
+    /**
+     * Active trips whose route passes the station (or one of its child stops),
+     * with the estimated time at that station: trip departure + distance / average speed.
+     * Ordered by the time at the station.
+     */
+    public function tripsAtStation(int $stationId)
+    {
+        $dayIndex = now()->dayOfWeek;
+
+        // whole-trip seconds (handles an arrival after midnight)
+        $tripSeconds = "TIME_TO_SEC(IF(ts.arrival_time >= ts.departure_time, TIMEDIFF(ts.arrival_time, ts.departure_time), TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)))";
+        // time at the station, wrapped past midnight, as a TIME
+        $atStation = "SEC_TO_TIME(MOD(TIME_TO_SEC(ts.departure_time) + ROUND(rn.distance_from_origin / NULLIF(r.distance, 0) * {$tripSeconds}), 86400))";
+
+        return DB::table('trips as ts')
+            ->join('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->join('routes as r', 'r.id', '=', 'ts.route_id')
+            ->join('route_nodes as rn', 'rn.route_id', '=', 'ts.route_id')
+            ->join('stations as o', 'o.id', '=', 'r.origin_id')
+            ->join('stations as d', 'd.id', '=', 'r.destination_id')
+            ->where(fn($q) => $q->where('rn.station_id', $stationId)
+                ->orWhereIn('rn.station_id', fn($sub) => $sub->select('id')->from('stations')->where('parent_id', $stationId)))
+            ->where('ts.status', 'Active')
+            ->where('b.is_active', true)
+            ->select([
+                'ts.id as trip_id',
+                'b.id as bus_id',
+                'b.bus_name',
+                'b.bus_number',
+                'b.bus_color',
+                'ts.days_of_week', // JSON array Sun..Sat
+                DB::raw("JSON_EXTRACT(ts.days_of_week, '$[$dayIndex]') as is_running_today"),
+                'o.name as origin_name',
+                'd.name as destination_name',
+                'r.distance as total_distance_km',
+                DB::raw("DATE_FORMAT(ts.departure_time, '%h:%i %p') as origin_departure_time"),
+                DB::raw("DATE_FORMAT(ts.arrival_time, '%h:%i %p') as destination_arrival_time"),
+                DB::raw("(rn.station_id = r.origin_id) as starts_here"),
+                DB::raw("(rn.station_id = r.destination_id) as ends_here"),
+                DB::raw("{$atStation} as time_at_stop_raw"),
+                DB::raw("DATE_FORMAT({$atStation}, '%h:%i %p') as time_at_stop"),
+            ])
+            ->orderBy('time_at_stop_raw')
+            ->get();
+    }
 }

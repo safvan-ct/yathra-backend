@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\StoreTripRequest;
 use App\Http\Requests\UpdateTripRequest;
 use App\Http\Resources\ApiResponse;
+use App\Http\Resources\StationResource;
+use App\Models\Station;
 use App\Http\Resources\TripResource;
 use App\Services\TripService;
 use Illuminate\Http\JsonResponse;
@@ -73,6 +75,20 @@ class TripController
     {
         $trips = $this->tripService->listTodayRunning($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
         return ApiResponse::paginated(TripResource::collection($trips), "Today's running trips retrieved", 200);
+    }
+
+    // GET /stations/{id}/trips: the stop plus every active trip passing it, by time at the stop.
+    public function atStation(int $id): JsonResponse
+    {
+        $station = Station::with('localBody')->where('is_active', true)->find($id);
+        if (! $station) {
+            return ApiResponse::error('Stop not found', null, 404);
+        }
+
+        return ApiResponse::success([
+            'station' => new StationResource($station),
+            'trips'   => $this->tripService->getTripsAtStation($id),
+        ], 'Trips retrieved', 200);
     }
 
     public function buses(Request $request): JsonResponse

@@ -29,6 +29,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:api-public')->group(function () {
         Route::apiResource('stations', StationController::class)->only(['index']);
         Route::get('trips/buses', [TripController::class, 'buses']);
+        Route::get('stations/{id}/trips', [TripController::class, 'atStation'])->whereNumber('id');
 
         // Public routes for buses, trips and route nodes tracking (no auth needed)
         Route::apiResource('buses', BusController::class)->only(['index', 'show']);

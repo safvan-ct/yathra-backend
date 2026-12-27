@@ -15,4 +15,5 @@ interface TripRepositoryInterface
 
     public function tripBusesByWaitTime(int $from, int $to);
     public function tripBusesWithoutWait(int $from, int $to);
+    public function tripsAtStation(int $stationId);
 }

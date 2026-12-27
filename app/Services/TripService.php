@@ -168,6 +168,11 @@ class TripService
         return $this->tripRepository->tripBusesWithoutWait($from, $to);
     }
 
+    public function getTripsAtStation(int $stationId)
+    {
+        return $this->tripRepository->tripsAtStation($stationId);
+    }
+
     protected function validateTripInputs(array $data, ?int $excludeTripId = null): void
     {
         if (($data['arrival_time'] ?? null) <= ($data['departure_time'] ?? null)) {
