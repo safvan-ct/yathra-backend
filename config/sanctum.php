@@ -47,7 +47,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Backstop for every token, including ones issued before per-token expiry existed (config/security.php).
+    'expiration' => (int) env('USER_TOKEN_MINUTES', 60 * 24 * 30),
 
     /*
     |--------------------------------------------------------------------------
