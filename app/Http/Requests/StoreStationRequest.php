@@ -17,9 +17,9 @@ class StoreStationRequest extends FormRequest
     {
         return [
             'city_id'    => 'required|exists:cities,id',
-            'name'       => 'required|string|max:255',
+            'name'       => 'required|string|max:255|not_regex:/[<>]/',
             'code'       => 'required|string|max:10|unique:stations,code',
-            'local_name' => 'nullable|string|max:255',
+            'local_name' => 'nullable|string|max:255|not_regex:/[<>]/',
             'lat'        => 'required|numeric|between:-90,90',
             'long'       => 'required|numeric|between:-180,180',
             'type'       => 'required|in:Hub,Stop,Terminal',

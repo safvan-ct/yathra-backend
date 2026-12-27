@@ -261,9 +261,14 @@
                     .fail((xhr) => failMsg(xhr).forEach((m) => toastr.error(m)));
             });
 
-            $list.on('click', '.trip-delete', function() {
-                if (!confirm(`Delete the ${$(this).data('label')} trip?`)) return;
-                ajax(`${urls.destroy}/${$(this).data('id')}`, 'DELETE', {})
+            $list.on('click', '.trip-delete', async function() {
+                const id = $(this).data('id');
+                const sure = await YDialog.confirm({
+                    title: `Delete the ${$(this).data('label')} trip?`,
+                    message: "It's removed from this bus's timetable. This can't be undone.",
+                });
+                if (!sure) return;
+                ajax(`${urls.destroy}/${id}`, 'DELETE', {})
                     .done((res) => { toastr.success(res.message); reloadList(); })
                     .fail((xhr) => failMsg(xhr).forEach((m) => toastr.error(m)));
             });

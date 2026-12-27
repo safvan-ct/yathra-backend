@@ -10,9 +10,6 @@ class BusSeeder extends Seeder
     {
         $buses = [
             ['name' => 'KSRTC', 'number' => 'NF 15 1001'],
-            ['name' => 'KSRTC', 'number' => 'NF 15 1002'],
-            ['name' => 'KSRTC', 'number' => 'NF 15 1003'],
-            ['name' => 'KSRTC', 'number' => 'NF 15 1004'],
         ];
 
         foreach ($buses as $bus) {

@@ -83,8 +83,8 @@ class StationController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'       => 'required|string',
-            'local_name' => 'nullable|string',
+            'name'       => 'required|string|not_regex:/[<>]/',
+            'local_name' => 'nullable|string|not_regex:/[<>]/',
             'city_id'    => 'required|exists:cities,id',
             'latitude'   => 'nullable|numeric',
             'longitude'  => 'nullable|numeric',
@@ -98,8 +98,8 @@ class StationController extends Controller
     public function update(Request $request, $id)
     {
         $validated = $request->validate([
-            'name'       => 'required|string',
-            'local_name' => 'nullable|string',
+            'name'       => 'required|string|not_regex:/[<>]/',
+            'local_name' => 'nullable|string|not_regex:/[<>]/',
             'city_id'    => 'required|exists:cities,id',
             'latitude'   => 'nullable|numeric',
             'longitude'  => 'nullable|numeric',

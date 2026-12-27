@@ -67,8 +67,8 @@ class StateController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'       => 'required|string|unique:states,name',
-            'local_name' => 'nullable|string',
+            'name'       => 'required|string|unique:states,name|not_regex:/[<>]/',
+            'local_name' => 'nullable|string|not_regex:/[<>]/',
             'code'       => 'required|string|max:5|unique:states,code',
         ]);
 
@@ -81,7 +81,7 @@ class StateController extends Controller
     {
         $validated = $request->validate([
             'name'       => 'required|string|unique:states,name,' . $id,
-            'local_name' => 'nullable|string',
+            'local_name' => 'nullable|string|not_regex:/[<>]/',
             'code'       => 'required|string|max:5|unique:states,code,' . $id,
         ]);
 

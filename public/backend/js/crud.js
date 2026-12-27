@@ -1,3 +1,85 @@
+// App-style confirm dialog (same look as yathra-app's popup card). Use instead of confirm():
+//   if (!(await YDialog.confirm({ title: "Delete this bus?" }))) return;
+// Text is set with textContent, so labels from data are safe.
+class YDialog {
+    static #el = null;
+
+    static #build() {
+        if (this.#el) return this.#el;
+        const el = document.createElement("div");
+        el.id = "yDialog";
+        el.className = "y-dialog";
+        el.hidden = true;
+        el.innerHTML = `
+            <div class="y-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="yDialogTitle" aria-describedby="yDialogText">
+                <div class="y-dialog-icon" aria-hidden="true"><i class="ti"></i></div>
+                <h2 class="y-dialog-title" id="yDialogTitle"></h2>
+                <p class="y-dialog-text" id="yDialogText"></p>
+                <div class="y-dialog-actions">
+                    <button type="button" class="y-dialog-btn is-cancel" data-y-dialog="cancel"></button>
+                    <button type="button" class="y-dialog-btn is-confirm" data-y-dialog="ok"></button>
+                </div>
+            </div>`;
+        document.body.appendChild(el);
+        this.#el = el;
+        return el;
+    }
+
+    static confirm({ title = "Are you sure?", message = "", confirmText = "Delete", cancelText = "Cancel", tone = "bad", icon = "trash" } = {}) {
+        const el = this.#build();
+        const opener = document.activeElement;
+        const card = el.querySelector(".y-dialog-card");
+        const ok = el.querySelector('[data-y-dialog="ok"]');
+        const cancel = el.querySelector('[data-y-dialog="cancel"]');
+
+        el.querySelector(".y-dialog-icon").className = `y-dialog-icon y-tone-${tone}`;
+        el.querySelector(".y-dialog-icon i").className = `ti ti-${icon}`;
+        el.querySelector(".y-dialog-title").textContent = title;
+        const text = el.querySelector(".y-dialog-text");
+        text.textContent = message;
+        text.hidden = !message;
+        ok.textContent = confirmText;
+        ok.className = `y-dialog-btn is-confirm is-${tone}`;
+        cancel.textContent = cancelText;
+
+        el.hidden = false;
+        requestAnimationFrame(() => el.classList.add("is-open"));
+        // Destructive: start on Cancel so Enter never deletes by accident.
+        (tone === "bad" ? cancel : ok).focus();
+
+        return new Promise((resolve) => {
+            const close = (result) => {
+                el.classList.remove("is-open");
+                el.removeEventListener("click", onClick);
+                document.removeEventListener("keydown", onKey, true);
+                setTimeout(() => { el.hidden = true; }, 200);
+                if (opener && typeof opener.focus === "function") opener.focus();
+                resolve(result);
+            };
+            const onClick = (e) => {
+                if (e.target === ok) close(true);
+                else if (e.target === cancel || !card.contains(e.target)) close(false);
+            };
+            const onKey = (e) => {
+                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+                else if (e.key === "Tab") { // keep focus inside the two buttons
+                    e.preventDefault();
+                    (document.activeElement === ok ? cancel : ok).focus();
+                }
+            };
+            el.addEventListener("click", onClick);
+            document.addEventListener("keydown", onKey, true);
+        });
+    }
+}
+window.YDialog = YDialog;
+
+// "buses" -> "bus" for dialog titles
+const Y_RESOURCE_LABELS = {
+    buses: "bus", cities: "city", districts: "district", operators: "operator", permissions: "permission",
+    roles: "role", staffs: "staff member", states: "state", stations: "station", "transit-routes": "route", trips: "trip",
+};
+
 class CRUD {
     static resource = null;
     static modalSize = ""; // "" = Bootstrap default (md, 500px); "sm" | "lg" | "xl"
@@ -134,11 +216,17 @@ class CRUD {
         });
     }
 
-    static delete(id, table = "dataTable") {
+    static async delete(id, table = "dataTable") {
         let resource = this.resource;
         toastr.clear();
 
-        if (!confirm("Are you sure?")) return;
+        const label = Y_RESOURCE_LABELS[resource] || "item";
+        const sure = await YDialog.confirm({
+            title: `Delete this ${label}?`,
+            message: "This can't be undone.",
+            confirmText: "Delete",
+        });
+        if (!sure) return;
 
         fetch(`${window.APP_URL}/backend/${resource}/${id}`, {
             method: "DELETE",
@@ -149,18 +237,21 @@ class CRUD {
                 ).content,
             },
         })
-            .then((r) => r.json())
-            .then((res) => {
+            .then(async (r) => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+            .then(({ ok, res }) => {
+                if (!ok) {
+                    toastr.error(res.message || "Could not delete. Please try again.");
+                    return;
+                }
                 toastr.success(res.message);
                 $(`#${table}`).DataTable().ajax.reload(null, false);
-            });
+            })
+            .catch(() => toastr.error("Cannot reach the server. Please try again."));
     }
 
     static toggleStatus(id, field = "is_active", dataTableId = "dataTable") {
         let resource = this.resource;
         toastr.clear();
-
-        // if (!confirm("Are you sure you want to change status?")) return;
 
         showLoader();
 

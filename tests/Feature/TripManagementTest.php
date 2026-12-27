@@ -149,3 +149,17 @@ test('return form suggests the reverse route leaving after a layover', function 
         ->get(route('backend.trips.form', ['id' => 0, 'bus_id' => $fx['bus']->id, 'copy_of' => $trip->id, 'mode' => 'duplicate']))
         ->assertOk()->assertSee('Duplicate trip')->assertSee('Mannarkkad Stand → Perinthalmanna · DIRECT');
 });
+
+test('the bus list shows how many trips each bus has', function () {
+    $fx = tripFixture();
+    $this->actingAs($fx['staff'], 'staff')->postJson(route('backend.trips.store'), tripPayload($fx))->assertOk();
+    $this->actingAs($fx['staff'], 'staff')->postJson(route('backend.trips.store'), tripPayload($fx, ['departure_time' => '09:00', 'arrival_time' => '10:15']))->assertOk();
+    $idle = Bus::forceCreate(['operator_id' => $fx['bus']->operator_id, 'bus_name' => 'Idle', 'bus_number' => 'KL-07-AB-9999', 'bus_number_code' => 'KL07AB9999', 'total_seats' => 40, 'is_active' => true]);
+
+    $rows = collect($this->actingAs($fx['staff'], 'staff')->getJson(route('backend.buses.datatable'))->assertOk()->json('data'))->keyBy('id');
+
+    expect($rows[$fx['bus']->id]['trips_count'])->toBe(2)
+        ->and($rows[$idle->id]['trips_count'])->toBe(0);
+
+    $this->actingAs($fx['staff'], 'staff')->get('/backend/buses')->assertOk()->assertSee('Buses &amp; Trips', false)->assertDontSee('&amp;amp;', false);
+});

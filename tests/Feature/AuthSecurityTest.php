@@ -135,8 +135,9 @@ test('the reset command rejects an unknown phone', function () {
 });
 
 test('staff can be created and updated in the admin panel', function () {
-    $admin = Staff::create(['name' => 'A', 'email' => 'a@example.com', 'password' => Hash::make('password123')]);
+    $admin = Staff::create(['name' => 'A', 'email' => 'a@example.com', 'password' => Hash::make('password123'), 'is_active' => true]);
     $role  = Role::create(['name' => 'admin', 'display_name' => 'Admin']);
+    $admin->roles()->attach($role->id); // staff management is admin-only
 
     $this->actingAs($admin, 'staff')->postJson('/backend/staffs', [
         'name' => 'B', 'email' => 'b@example.com', 'password' => 'password123', 'roles' => [$role->id],

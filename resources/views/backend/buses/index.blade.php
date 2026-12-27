@@ -1,7 +1,7 @@
 @extends('layouts.backend')
 
 @section('content')
-    <x-admin.page-head icon="bus" title="Buses &amp; Trips"
+    <x-admin.page-head icon="bus" title="Buses & Trips"
         subtitle="Every bus, its operator and seats. Use the calendar button on a row to manage its trips. Filter by operator on the right.">
         <div class="selectFilter">
             <select id="operatorFilter" class="form-select border-0 bg-light selectFilter">
@@ -30,6 +30,7 @@
                                     <th>Operator</th>
                                     <th>Category</th>
                                     <th>Seats</th>
+                                    <th title="Trips scheduled for this bus">Trips</th>
                                     <th>Status/Active</th>
                                     <th>Actions</th>
                                 </tr>
@@ -81,6 +82,19 @@
                     {
                         data: 'total_seats',
                         name: 'total_seats'
+                    },
+                    {
+                        data: 'trips_count',
+                        name: 'trips_count',
+                        searchable: false,
+                        // Link only for display; sorting still uses the number.
+                        render: function(count, type, row) {
+                            if (type !== 'display') return count;
+                            const n = Number(count) || 0;
+                            const label = n === 1 ? '1 trip' : n + ' trips';
+                            return '<a href="{{ route('backend.trips.index') }}?bus_id=' + Number(row.id) + '" class="y-trip-count"' +
+                                ' title="Open the timetable" aria-label="' + label + ', open the timetable">' + n + '</a>';
+                        }
                     },
                     {
                         data: 'status',

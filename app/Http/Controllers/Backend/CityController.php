@@ -83,8 +83,8 @@ class CityController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'        => 'required|string',
-            'local_name'  => 'nullable|string',
+            'name'        => 'required|string|not_regex:/[<>]/',
+            'local_name'  => 'nullable|string|not_regex:/[<>]/',
             'code'        => 'required|string|max:5|unique:cities,code',
             'district_id' => 'required|exists:districts,id',
         ]);
@@ -97,8 +97,8 @@ class CityController extends Controller
     public function update(Request $request, $id)
     {
         $validated = $request->validate([
-            'name'        => 'required|string',
-            'local_name'  => 'nullable|string',
+            'name'        => 'required|string|not_regex:/[<>]/',
+            'local_name'  => 'nullable|string|not_regex:/[<>]/',
             'code'        => 'required|string|max:5|unique:cities,code,' . $id,
             'district_id' => 'required|exists:districts,id',
         ]);

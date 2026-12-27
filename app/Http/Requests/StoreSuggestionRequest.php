@@ -52,7 +52,7 @@ class StoreSuggestionRequest extends FormRequest
 
         return match ($type) {
             'Bus' => [
-                'proposed_data.bus_name' => ['required', 'string', 'min:2', 'max:100'],
+                'proposed_data.bus_name' => ['required', 'string', 'min:2', 'max:100', 'not_regex:/[<>]/'],
                 'proposed_data.bus_number' => ['required', 'string', 'max:20', 'regex:'.BusService::INDIAN_BUS_NUMBER_REGEX],
                 'proposed_data.bus_color' => ['required', 'string', Rule::in(['White', 'Blue', 'Red', 'Green'])],
                 'proposed_data.bus_category' => ['required', 'string', Rule::in(['Sleeper', 'Seater', 'AC', 'Ordinary'])],
@@ -62,8 +62,8 @@ class StoreSuggestionRequest extends FormRequest
                 'proposed_data.state_id' => ['required', 'integer', Rule::exists('states', 'id')->withoutTrashed()],
                 'proposed_data.district_id' => ['required', 'integer', Rule::exists('districts', 'id')->where('state_id', $int('state_id'))->withoutTrashed()],
                 'proposed_data.city_id' => ['required', 'integer', Rule::exists('cities', 'id')->where('district_id', $int('district_id'))->withoutTrashed()],
-                'proposed_data.name' => ['required', 'string', 'min:2', 'max:100'],
-                'proposed_data.local_name' => ['nullable', 'string', 'max:100'],
+                'proposed_data.name' => ['required', 'string', 'min:2', 'max:100', 'not_regex:/[<>]/'],
+                'proposed_data.local_name' => ['nullable', 'string', 'max:100', 'not_regex:/[<>]/'],
                 'proposed_data.type' => ['required', 'string', Rule::in(['Hub', 'Stop', 'Terminal'])],
             ],
             'Route' => [
@@ -94,6 +94,9 @@ class StoreSuggestionRequest extends FormRequest
     {
         return [
             'proposed_data.bus_number.regex' => 'Enter a valid bus number, like KL 10 AB 1234.',
+            'proposed_data.bus_name.not_regex' => 'The bus name can not contain < or >.',
+            'proposed_data.name.not_regex' => 'The stop name can not contain < or >.',
+            'proposed_data.local_name.not_regex' => 'The local name can not contain < or >.',
             'proposed_data.destination_id.different' => 'The start and end of a route must be different stops.',
             'proposed_data.arrival_time.after' => 'Arrival time must be after departure time.',
             'proposed_data.before_node_id.exists' => 'Choose a stop that is on this route.',

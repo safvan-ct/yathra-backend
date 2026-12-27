@@ -17,9 +17,9 @@ class UpdateStationRequest extends FormRequest
     {
         return [
             'city_id'    => 'sometimes|exists:cities,id',
-            'name'       => 'sometimes|string|max:255',
+            'name'       => 'sometimes|string|max:255|not_regex:/[<>]/',
             'code'       => 'sometimes|string|max:10|unique:stations,code,' . $this->route('station'),
-            'local_name' => 'nullable|string|max:255',
+            'local_name' => 'nullable|string|max:255|not_regex:/[<>]/',
             'lat'        => 'sometimes|numeric|between:-90,90',
             'long'       => 'sometimes|numeric|between:-180,180',
             'type'       => 'sometimes|in:Hub,Stop,Terminal',

@@ -26,7 +26,8 @@ class BusController extends Controller
             $filters['operator_id'] = $request->operator_id;
         }
 
-        $query = $this->busService->list($filters, 1000)->getCollection();
+        // trips_count: one grouped COUNT query for the whole page (soft-deleted trips excluded).
+        $query = $this->busService->list($filters, 1000)->getCollection()->loadCount('trips');
 
         return DataTables::of($query)
             ->addIndexColumn()
@@ -64,7 +65,7 @@ class BusController extends Controller
     {
         $validated = $request->validate([
             'operator_id' => 'required|exists:operators,id',
-            'bus_name'    => 'required|string|max:255',
+            'bus_name'    => 'required|string|max:255|not_regex:/[<>]/',
             'bus_number'  => 'required|string|max:5|unique:buses,bus_number',
             'category'    => 'required|string|in:Sleeper,Seater,AC,Ordinary',
             'bus_color'   => 'required|string|in:Blue,Green,Red,White',
@@ -81,7 +82,7 @@ class BusController extends Controller
     {
         $validated = $request->validate([
             'operator_id' => 'required|exists:operators,id',
-            'bus_name'    => 'required|string|max:255',
+            'bus_name'    => 'required|string|max:255|not_regex:/[<>]/',
             'bus_number'  => 'required|string|max:5|unique:buses,bus_number,' . $id,
             'category'    => 'required|string|in:Sleeper,Seater,AC,Ordinary',
             'bus_color'   => 'required|string|in:Blue,Green,Red,White',

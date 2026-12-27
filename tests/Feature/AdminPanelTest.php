@@ -188,3 +188,60 @@ test('route editor can import stops from another route', function () {
     $this->actingAs($admin, 'staff')->get(route('backend.transit-routes.create'))->assertSee('Import stops');
     $this->actingAs($admin, 'staff')->getJson('/backend/transit-routes/999999/stops')->assertNotFound();
 });
+
+test('staff, roles and permissions are admin-only', function (string $role, int $status) {
+    $staff = panelStaff($role, "{$role}@yathra.test");
+
+    foreach (['/backend/staffs', '/backend/staffs/datatable', '/backend/roles', '/backend/permissions'] as $path) {
+        $this->actingAs($staff, 'staff')->get($path)->assertStatus($status);
+    }
+
+    // A non-admin can't create an admin account for themselves either.
+    if ($status === 403) {
+        $this->actingAs($staff, 'staff')->postJson('/backend/staffs', [
+            'name' => 'Sneaky', 'email' => 'sneaky@yathra.test', 'password' => 'secret123',
+            'roles' => [Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id],
+        ])->assertForbidden();
+        expect(Staff::where('email', 'sneaky@yathra.test')->exists())->toBeFalse();
+    }
+})->with([
+    'admin'     => ['admin', 200],
+    'developer' => ['developer', 403],
+    'staff'     => ['staff', 403],
+]);
+
+test('activity logs are for admin and developer only', function (string $role, int $status) {
+    $staff = panelStaff($role, "{$role}@yathra.test");
+
+    $this->actingAs($staff, 'staff')->get('/backend/activity-logs')->assertStatus($status);
+})->with([
+    'admin'     => ['admin', 200],
+    'developer' => ['developer', 200],
+    'staff'     => ['staff', 403],
+]);
+
+test('transit data and the suggestion hub need an active role', function () {
+    $staff  = panelStaff('staff', 'staff@yathra.test');
+    $noRole = Staff::create(['name' => 'No Role', 'email' => 'none@yathra.test', 'password' => Hash::make('secret123'), 'is_active' => true]);
+
+    foreach (['/backend/stations', '/backend/transit-routes', '/backend/buses', '/backend/suggestions'] as $path) {
+        $this->actingAs($staff, 'staff')->get($path)->assertOk();
+        $this->actingAs($noRole, 'staff')->get($path)->assertForbidden();
+    }
+
+    // Dashboard and profile stay open to any staff login.
+    $this->actingAs($noRole, 'staff')->get('/backend/dashboard')->assertOk();
+    $this->actingAs($noRole, 'staff')->get('/backend/profile')->assertOk();
+});
+
+test('the sidebar only shows pages the staff member can open', function () {
+    $html = $this->actingAs(panelStaff('staff', 'staff@yathra.test'), 'staff')->get('/backend/dashboard')->assertOk()->getContent();
+
+    expect($html)->toContain(route('backend.stations.index'))
+        ->and($html)->not->toContain(route('backend.staffs.index'))
+        ->and($html)->not->toContain(route('backend.activity-logs.index'))
+        ->and($html)->not->toContain('>Administration<');
+
+    $admin = $this->actingAs(panelStaff('admin', 'admin@yathra.test'), 'staff')->get('/backend/dashboard')->getContent();
+    expect($admin)->toContain(route('backend.staffs.index'))->and($admin)->toContain(route('backend.activity-logs.index'));
+});

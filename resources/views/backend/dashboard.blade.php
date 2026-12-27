@@ -95,7 +95,8 @@
     </div>
 
     <div class="row g-3">
-        {{-- Recent activity --}}
+        {{-- Recent activity: activity logs are admin / developer only --}}
+        @if ($canSeeActivity)
         <div class="{{ $health ? 'col-lg-7' : 'col-12' }}">
             <div class="card h-100">
                 <div class="card-body">
@@ -126,6 +127,7 @@
                 </div>
             </div>
         </div>
+        @endif
 
         {{-- Health summary (admin / developer) --}}
         @if ($health)

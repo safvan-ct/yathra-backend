@@ -33,8 +33,10 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     Route::put('password', [ProfileController::class, 'password'])->name('password.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    // Access control: Staff, Roles, Permissions are admin-only; Activity Logs admin + developer;
+    // transit data and the Suggestion Hub need an active role. Dashboard and profile: any staff login.
     // Permission Routes
-    Route::prefix('permissions')->name('permissions.')->group(function () {
+    Route::prefix('permissions')->name('permissions.')->middleware('role:admin')->group(function () {
         Route::get('/', [PermissionController::class, 'index'])->name('index');
         Route::get('/datatable', [PermissionController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [PermissionController::class, 'form'])->name('form');
@@ -44,7 +46,7 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     });
 
     // Role Routes
-    Route::prefix('roles')->name('roles.')->group(function () {
+    Route::prefix('roles')->name('roles.')->middleware('role:admin')->group(function () {
         Route::get('/', [RoleController::class, 'index'])->name('index');
         Route::get('/datatable', [RoleController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [RoleController::class, 'form'])->name('form');
@@ -54,7 +56,7 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     });
 
     // Staff Routes
-    Route::prefix('staffs')->name('staffs.')->group(function () {
+    Route::prefix('staffs')->name('staffs.')->middleware('role:admin')->group(function () {
         Route::get('/', [StaffController::class, 'index'])->name('index');
         Route::get('/datatable', [StaffController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [StaffController::class, 'form'])->name('form');
@@ -64,89 +66,91 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
         Route::delete('/{id}', [StaffController::class, 'destroy'])->name('destroy');
     });
 
-    // Location Routes
-    foreach (['states', 'districts', 'cities', 'stations'] as $type) {
-        $controller = "App\\Http\\Controllers\\Backend\\" . ucfirst(Str::singular($type)) . "Controller";
+    Route::middleware('role:admin,developer,staff')->group(function () {
+        // Location Routes
+        foreach (['states', 'districts', 'cities', 'stations'] as $type) {
+            $controller = "App\\Http\\Controllers\\Backend\\" . ucfirst(Str::singular($type)) . "Controller";
 
-        Route::prefix($type)->name($type . '.')->group(function () use ($controller) {
-            Route::get('/', [$controller, 'index'])->name('index');
-            Route::get('/datatable', [$controller, 'datatable'])->name('datatable');
-            Route::get('/search', [$controller, 'search'])->name('search');
-            Route::get('/form/{id?}', [$controller, 'form'])->name('form');
-            Route::post('/', [$controller, 'store'])->name('store');
-            Route::put('/{id}', [$controller, 'update'])->name('update');
-            Route::patch('/toggle-status/{id}', [$controller, 'toggleStatus'])->name('toggle-status');
-            Route::delete('/{id}', [$controller, 'destroy'])->name('destroy');
+            Route::prefix($type)->name($type . '.')->group(function () use ($controller) {
+                Route::get('/', [$controller, 'index'])->name('index');
+                Route::get('/datatable', [$controller, 'datatable'])->name('datatable');
+                Route::get('/search', [$controller, 'search'])->name('search');
+                Route::get('/form/{id?}', [$controller, 'form'])->name('form');
+                Route::post('/', [$controller, 'store'])->name('store');
+                Route::put('/{id}', [$controller, 'update'])->name('update');
+                Route::patch('/toggle-status/{id}', [$controller, 'toggleStatus'])->name('toggle-status');
+                Route::delete('/{id}', [$controller, 'destroy'])->name('destroy');
 
-            // Import Routes
-            Route::post('/import', [$controller, 'import'])->name('import');
-            Route::post('/import-preview', [$controller, 'importPreview'])->name('import.preview');
-            Route::post('/import-commit', [$controller, 'importCommit'])->name('import.commit');
+                // Import Routes
+                Route::post('/import', [$controller, 'import'])->name('import');
+                Route::post('/import-preview', [$controller, 'importPreview'])->name('import.preview');
+                Route::post('/import-commit', [$controller, 'importCommit'])->name('import.commit');
+            });
+        }
+
+        // Transit Route Routes
+        Route::prefix('transit-routes')->name('transit-routes.')->group(function () {
+            Route::get('/', [TransitRouteController::class, 'index'])->name('index');
+            Route::get('/datatable', [TransitRouteController::class, 'datatable'])->name('datatable');
+            Route::get('/search', [TransitRouteController::class, 'search'])->name('search');
+            Route::get('/create', [TransitRouteController::class, 'create'])->name('create');
+            Route::get('/{id}/stops', [TransitRouteController::class, 'stops'])->whereNumber('id')->name('stops');
+            Route::get('/{id}/edit', [TransitRouteController::class, 'edit'])->whereNumber('id')->name('edit');
+            Route::post('/', [TransitRouteController::class, 'store'])->name('store');
+            Route::put('/{id}', [TransitRouteController::class, 'update'])->name('update');
+            Route::patch('/toggle-status/{id}', [TransitRouteController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{id}', [TransitRouteController::class, 'destroy'])->name('destroy');
         });
-    }
 
-    // Transit Route Routes
-    Route::prefix('transit-routes')->name('transit-routes.')->group(function () {
-        Route::get('/', [TransitRouteController::class, 'index'])->name('index');
-        Route::get('/datatable', [TransitRouteController::class, 'datatable'])->name('datatable');
-        Route::get('/search', [TransitRouteController::class, 'search'])->name('search');
-        Route::get('/create', [TransitRouteController::class, 'create'])->name('create');
-        Route::get('/{id}/stops', [TransitRouteController::class, 'stops'])->whereNumber('id')->name('stops');
-        Route::get('/{id}/edit', [TransitRouteController::class, 'edit'])->whereNumber('id')->name('edit');
-        Route::post('/', [TransitRouteController::class, 'store'])->name('store');
-        Route::put('/{id}', [TransitRouteController::class, 'update'])->name('update');
-        Route::patch('/toggle-status/{id}', [TransitRouteController::class, 'toggleStatus'])->name('toggle-status');
-        Route::delete('/{id}', [TransitRouteController::class, 'destroy'])->name('destroy');
-    });
+        // Operator Routes
+        Route::prefix('operators')->name('operators.')->group(function () {
+            Route::get('/', [OperatorController::class, 'index'])->name('index');
+            Route::get('/datatable', [OperatorController::class, 'datatable'])->name('datatable');
+            Route::get('/search', [OperatorController::class, 'search'])->name('search');
+            Route::get('/form/{id?}', [OperatorController::class, 'form'])->name('form');
+            Route::post('/', [OperatorController::class, 'store'])->name('store');
+            Route::put('/{id}', [OperatorController::class, 'update'])->name('update');
+            Route::patch('/toggle-status/{id}', [OperatorController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{id}', [OperatorController::class, 'destroy'])->name('destroy');
+        });
 
-    // Operator Routes
-    Route::prefix('operators')->name('operators.')->group(function () {
-        Route::get('/', [OperatorController::class, 'index'])->name('index');
-        Route::get('/datatable', [OperatorController::class, 'datatable'])->name('datatable');
-        Route::get('/search', [OperatorController::class, 'search'])->name('search');
-        Route::get('/form/{id?}', [OperatorController::class, 'form'])->name('form');
-        Route::post('/', [OperatorController::class, 'store'])->name('store');
-        Route::put('/{id}', [OperatorController::class, 'update'])->name('update');
-        Route::patch('/toggle-status/{id}', [OperatorController::class, 'toggleStatus'])->name('toggle-status');
-        Route::delete('/{id}', [OperatorController::class, 'destroy'])->name('destroy');
-    });
+        // Bus Routes
+        Route::prefix('buses')->name('buses.')->group(function () {
+            Route::get('/', [BusController::class, 'index'])->name('index');
+            Route::get('/datatable', [BusController::class, 'datatable'])->name('datatable');
+            Route::get('/form/{id?}', [BusController::class, 'form'])->name('form');
+            Route::post('/', [BusController::class, 'store'])->name('store');
+            Route::put('/{id}', [BusController::class, 'update'])->name('update');
+            Route::patch('/toggle-status/{id}', [BusController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{id}', [BusController::class, 'destroy'])->name('destroy');
+        });
 
-    // Bus Routes
-    Route::prefix('buses')->name('buses.')->group(function () {
-        Route::get('/', [BusController::class, 'index'])->name('index');
-        Route::get('/datatable', [BusController::class, 'datatable'])->name('datatable');
-        Route::get('/form/{id?}', [BusController::class, 'form'])->name('form');
-        Route::post('/', [BusController::class, 'store'])->name('store');
-        Route::put('/{id}', [BusController::class, 'update'])->name('update');
-        Route::patch('/toggle-status/{id}', [BusController::class, 'toggleStatus'])->name('toggle-status');
-        Route::delete('/{id}', [BusController::class, 'destroy'])->name('destroy');
-    });
+        // Trip Routes
+        Route::prefix('trips')->name('trips.')->group(function () {
+            Route::get('/', [TripController::class, 'index'])->name('index');
+            Route::get('/datatable', [TripController::class, 'datatable'])->name('datatable');
+            Route::get('/form/{id?}', [TripController::class, 'form'])->name('form');
+            Route::get('/bus/{busId}/list', [TripController::class, 'list'])->whereNumber('busId')->name('list');
+            Route::post('/repeat', [TripController::class, 'repeat'])->name('repeat');
+            Route::post('/', [TripController::class, 'store'])->name('store');
+            Route::put('/{id}', [TripController::class, 'update'])->name('update');
+            Route::patch('/toggle-status/{id}', [TripController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{id}', [TripController::class, 'destroy'])->name('destroy');
+        });
 
-    // Trip Routes
-    Route::prefix('trips')->name('trips.')->group(function () {
-        Route::get('/', [TripController::class, 'index'])->name('index');
-        Route::get('/datatable', [TripController::class, 'datatable'])->name('datatable');
-        Route::get('/form/{id?}', [TripController::class, 'form'])->name('form');
-        Route::get('/bus/{busId}/list', [TripController::class, 'list'])->whereNumber('busId')->name('list');
-        Route::post('/repeat', [TripController::class, 'repeat'])->name('repeat');
-        Route::post('/', [TripController::class, 'store'])->name('store');
-        Route::put('/{id}', [TripController::class, 'update'])->name('update');
-        Route::patch('/toggle-status/{id}', [TripController::class, 'toggleStatus'])->name('toggle-status');
-        Route::delete('/{id}', [TripController::class, 'destroy'])->name('destroy');
-    });
-
-    // Suggestion Routes
-    Route::prefix('suggestions')->name('suggestions.')->group(function () {
-        Route::get('/', [SuggestionController::class, 'index'])->name('index');
-        Route::get('/list', [SuggestionController::class, 'getList'])->name('list');
-        Route::post('/bulk-review', [SuggestionController::class, 'bulkReview'])->name('bulk-review');
-        Route::get('/{id}', [SuggestionController::class, 'show'])->whereNumber('id')->name('show');
-        Route::post('/{id}/review', [SuggestionController::class, 'review'])->whereNumber('id')->name('review');
-        Route::get('/{id}/phone', [SuggestionController::class, 'phone'])->whereNumber('id')->name('phone');
-    });
+        // Suggestion Routes
+        Route::prefix('suggestions')->name('suggestions.')->group(function () {
+            Route::get('/', [SuggestionController::class, 'index'])->name('index');
+            Route::get('/list', [SuggestionController::class, 'getList'])->name('list');
+            Route::post('/bulk-review', [SuggestionController::class, 'bulkReview'])->name('bulk-review');
+            Route::get('/{id}', [SuggestionController::class, 'show'])->whereNumber('id')->name('show');
+            Route::post('/{id}/review', [SuggestionController::class, 'review'])->whereNumber('id')->name('review');
+            Route::get('/{id}/phone', [SuggestionController::class, 'phone'])->whereNumber('id')->name('phone');
+        });
+    }); // role:admin,developer,staff
 
     // Activity Log Routes
-    Route::prefix('activity-logs')->name('activity-logs.')->group(function () {
+    Route::prefix('activity-logs')->name('activity-logs.')->middleware('role:admin,developer')->group(function () {
         Route::get('/', [ActivityLogController::class, 'index'])->name('index');
         Route::get('/datatable', [ActivityLogController::class, 'datatable'])->name('datatable');
         Route::get('/{id}', [ActivityLogController::class, 'show'])->name('show');

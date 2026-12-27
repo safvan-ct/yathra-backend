@@ -288,7 +288,7 @@ table.dataTable { border-collapse: collapse !important; margin-top: .5rem !impor
 .choices__inner { border-radius: 8px !important; border-color: var(--y-border) !important; background: #fff !important; min-height: 38px; }
 .choices__list--dropdown .choices__item--selectable.is-highlighted { background: var(--y-brand-soft) !important; }
 .choices__list--multiple .choices__item { background: var(--y-brand) !important; border-color: var(--y-brand) !important; }
-#toast-container > .toast-success { background-color: var(--y-brand); }
+/* toastr: restyled to match yathra-app at the end of this file ("Alerts") */
 
 /* ---------- Activity log diff (show page) ---------- */
 .y-diff td.y-old { background: var(--y-bad-soft); color: var(--y-bad); text-decoration: line-through; text-decoration-color: rgba(185, 28, 28, .4); }
@@ -467,4 +467,97 @@ table.dataTable { border-collapse: collapse !important; margin-top: .5rem !impor
     .y-page-actions .selectFilter { min-width: 0; flex: 1; }
     .y-user-meta { display: none; }
     .y-form-actions { margin: 1rem -16px -16px; padding: .75rem 16px; }
+}
+
+/* Bus list: trip count opens the bus timetable */
+.y-trip-count {
+    display: inline-block; min-width: 2rem; padding: .15rem .5rem; border-radius: 999px;
+    text-align: center; font-weight: 600; color: var(--y-brand-ink);
+    background: rgba(var(--y-brand-ink-rgb), .08); text-decoration: none;
+}
+.y-trip-count:hover { background: rgba(var(--y-brand-ink-rgb), .16); text-decoration: underline; }
+.y-trip-count:focus-visible { outline: 2px solid var(--y-brand); outline-offset: 2px; }
+
+/* ==========================================================================
+   Alerts, styled like yathra-app
+   - .y-dialog: confirm dialog (YDialog.confirm in crud.js), same card as the app's
+     success popup (Forms.css .sp-*): white, 24px radius, tinted icon ring, blurred backdrop.
+   - toastr: the app's dark toast (TicketsSection.css .tk-toast), icon + text.
+   ========================================================================== */
+.y-dialog {
+    position: fixed; inset: 0; z-index: 2000; /* above Bootstrap modals (1055) */
+    display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+    background: rgba(10, 10, 25, .55);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; transition: opacity .2s ease;
+}
+.y-dialog[hidden] { display: none; }
+.y-dialog.is-open { opacity: 1; }
+.y-dialog-card {
+    width: 100%; max-width: 360px; padding: 2rem 1.75rem 1.5rem; text-align: center;
+    background: #fff; border-radius: 24px; box-shadow: 0 30px 80px -10px rgba(0, 0, 0, .25);
+    transform: translateY(24px) scale(.96);
+    transition: transform .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.y-dialog.is-open .y-dialog-card { transform: none; }
+.y-dialog-icon {
+    width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 1.75rem;
+}
+.y-dialog-title { margin: 0 0 .4rem; font-size: 1.15rem; font-weight: 700; color: var(--y-text); line-height: 1.35; }
+.y-dialog-text { margin: 0; font-size: .88rem; color: var(--y-muted); line-height: 1.5; }
+.y-dialog-actions { display: flex; gap: .6rem; margin-top: 1.5rem; }
+.y-dialog-btn {
+    flex: 1; padding: .7rem .75rem; border: 0; border-radius: 14px;
+    font-weight: 700; font-size: .95rem; cursor: pointer;
+    transition: filter .15s ease, background-color .15s ease;
+}
+.y-dialog-btn.is-cancel { background: var(--y-surface); color: var(--y-text); box-shadow: inset 0 0 0 1px var(--y-border); }
+.y-dialog-btn.is-cancel:hover { background: var(--y-border); }
+.y-dialog-btn.is-confirm { background: var(--y-brand); color: #fff; }           /* 4.50:1 */
+.y-dialog-btn.is-confirm.is-bad { background: var(--y-bad); }                  /* white 5.91:1 */
+.y-dialog-btn.is-confirm.is-warn { background: var(--y-warn); }                /* white 4.84:1 */
+.y-dialog-btn.is-confirm:hover { filter: brightness(.92); }
+.y-dialog-btn:focus-visible { outline: 3px solid rgba(var(--y-brand-rgb), .45); outline-offset: 2px; }
+
+/* toastr -> app toast */
+#toast-container { font-family: var(--y-font); }
+#toast-container > .toast {
+    width: 340px; max-width: calc(100vw - 24px); margin: 0 0 8px;
+    padding: 12px 36px 12px 46px; border-radius: 14px;
+    background-color: #0f172a; color: #fff; opacity: 1;
+    background-image: none !important; /* toastr sets its PNG icon with !important; the Tabler icon below replaces it */
+    font-size: .875rem; font-weight: 500; line-height: 1.45;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .25);
+}
+#toast-container > .toast:hover { box-shadow: 0 10px 28px rgba(15, 23, 42, .32); opacity: 1; cursor: default; }
+#toast-container > .toast::before {
+    position: absolute; left: 14px; top: 11px;
+    font-family: tabler-icons !important; font-size: 1.25rem; line-height: 1; font-weight: normal;
+}
+/* Light icon tones read on the dark toast (like the app's #4ade80). */
+#toast-container > .toast-success::before { content: '\ea67'; color: #4ade80; }
+#toast-container > .toast-error::before   { content: '\ea05'; color: #f87171; }
+#toast-container > .toast-warning::before { content: '\ea06'; color: #fbbf24; }
+#toast-container > .toast-info::before    { content: '\eac5'; color: #60a5fa; }
+#toast-container .toast-title { font-weight: 700; }
+#toast-container .toast-message a { color: #93c5fd; }
+#toast-container .toast-progress { height: 3px; opacity: 1; background: rgba(255, 255, 255, .18); }
+#toast-container > .toast-success .toast-progress { background: #4ade80; }
+#toast-container > .toast-error .toast-progress   { background: #f87171; }
+#toast-container > .toast-warning .toast-progress { background: #fbbf24; }
+#toast-container > .toast-info .toast-progress    { background: #60a5fa; }
+#toast-container .toast-close-button {
+    position: absolute; right: 10px; top: 9px; color: #fff; opacity: .6; text-shadow: none; font-weight: 400;
+}
+#toast-container .toast-close-button:hover { opacity: 1; }
+
+@media (max-width: 575.98px) {
+    /* phones: bottom centre, like the app */
+    #toast-container.toast-top-right { top: auto; right: 12px; bottom: 16px; left: 12px; display: flex; flex-direction: column; align-items: center; }
+    #toast-container > .toast { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .y-dialog, .y-dialog-card { transition: none; }
 }

@@ -83,8 +83,8 @@ class DistrictController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'       => 'required|string',
-            'local_name' => 'nullable|string',
+            'name'       => 'required|string|not_regex:/[<>]/',
+            'local_name' => 'nullable|string|not_regex:/[<>]/',
             'code'       => 'required|string|max:5|unique:districts,code',
             'state_id'   => 'required|exists:states,id',
         ]);
@@ -97,8 +97,8 @@ class DistrictController extends Controller
     public function update(Request $request, $id)
     {
         $validated = $request->validate([
-            'name'       => 'required|string',
-            'local_name' => 'nullable|string',
+            'name'       => 'required|string|not_regex:/[<>]/',
+            'local_name' => 'nullable|string|not_regex:/[<>]/',
             'code'       => 'required|string|max:5|unique:districts,code,' . $id,
             'state_id'   => 'required|exists:states,id',
         ]);

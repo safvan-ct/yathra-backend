@@ -25,9 +25,9 @@
     <link rel="stylesheet" href="{{ asset('backend/css/style-preset.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/css/custom.css') }}" />
 
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+    <link rel="stylesheet" href="{{ asset('backend/vendor/datatables-1.13.6/dataTables.bootstrap5.min.css') }}" />
+    <link rel="stylesheet" href="{{ asset('backend/vendor/toastr-2.1.4/toastr.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('backend/vendor/choices-11.2.4/choices.min.css') }}">
 
     <style>
         .choices__list--dropdown,
@@ -72,7 +72,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=8" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=11" />
 
     @stack('styles')
 </head>
@@ -88,7 +88,11 @@
         // Sidebar defined once: drives active states, open submenus and the header breadcrumb.
         // Icons must exist in Tabler 1.41 (public/backend/fonts/tabler-icons.min.css).
         $staffUser  = auth('staff')->user();
-        $canMonitor = $staffUser?->roles->whereIn('name', ['admin', 'developer'])->isNotEmpty();
+        // Must match the role: middleware in routes/backend.php.
+        $roleNames  = $staffUser?->roles->pluck('name') ?? collect();
+        $canMonitor = $roleNames->intersect(['admin', 'developer'])->isNotEmpty();
+        $canData    = $roleNames->intersect(['admin', 'developer', 'staff'])->isNotEmpty();
+        $isAdmin    = $roleNames->contains('admin');
         $current    = Route::currentRouteName();
         $is         = fn ($patterns) => collect((array) $patterns)->contains(fn ($p) => Str::is($p, $current));
 
@@ -96,31 +100,35 @@
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'backend.dashboard', 'match' => 'backend.dashboard'],
 
             ['caption' => 'Transit data'],
-            ['label' => 'Locations', 'icon' => 'map-pin', 'children' => [
+            ['label' => 'Locations', 'icon' => 'map-pin', 'visible' => $canData, 'children' => [
                 ['label' => 'States', 'route' => 'backend.states.index', 'match' => 'backend.states.*'],
                 ['label' => 'Districts', 'route' => 'backend.districts.index', 'match' => 'backend.districts.*'],
                 ['label' => 'Cities', 'route' => 'backend.cities.index', 'match' => 'backend.cities.*'],
                 ['label' => 'Stations', 'route' => 'backend.stations.index', 'match' => 'backend.stations.*'],
             ]],
-            ['label' => 'Transit Routes', 'icon' => 'route', 'route' => 'backend.transit-routes.index', 'match' => 'backend.transit-routes.*'],
-            ['label' => 'Fleet', 'icon' => 'bus', 'children' => [
+            ['label' => 'Transit Routes', 'icon' => 'route', 'route' => 'backend.transit-routes.index', 'match' => 'backend.transit-routes.*', 'visible' => $canData],
+            ['label' => 'Fleet', 'icon' => 'bus', 'visible' => $canData, 'children' => [
                 ['label' => 'Operators', 'route' => 'backend.operators.index', 'match' => 'backend.operators.*'],
                 ['label' => 'Buses & Trips', 'route' => 'backend.buses.index', 'match' => ['backend.buses.*', 'backend.trips.*']],
             ]],
 
             ['caption' => 'Community'],
             ['label' => 'Suggestion Hub', 'icon' => 'message-2', 'route' => 'backend.suggestions.index', 'match' => 'backend.suggestions.*',
-                'badge' => $pendingSuggestions ?? 0, 'badge_title' => 'Suggestions waiting for review'],
+                'badge' => $pendingSuggestions ?? 0, 'badge_title' => 'Suggestions waiting for review', 'visible' => $canData],
 
             ['caption' => 'Administration'],
-            ['label' => 'Staff & Access', 'icon' => 'users', 'children' => [
+            ['label' => 'Staff & Access', 'icon' => 'users', 'visible' => $isAdmin, 'children' => [
                 ['label' => 'Staff', 'route' => 'backend.staffs.index', 'match' => 'backend.staffs.*'],
                 ['label' => 'Roles', 'route' => 'backend.roles.index', 'match' => 'backend.roles.*'],
                 ['label' => 'Permissions', 'route' => 'backend.permissions.index', 'match' => 'backend.permissions.*'],
             ]],
-            ['label' => 'Activity Logs', 'icon' => 'history', 'route' => 'backend.activity-logs.index', 'match' => 'backend.activity-logs.*'],
+            ['label' => 'Activity Logs', 'icon' => 'history', 'route' => 'backend.activity-logs.index', 'match' => 'backend.activity-logs.*', 'visible' => $canMonitor],
             ['label' => 'System Health', 'icon' => 'activity', 'route' => 'backend.monitoring.index', 'match' => 'backend.monitoring.*', 'visible' => $canMonitor],
         ];
+
+        // Drop links this staff member cannot open, then captions left with no links under them.
+        $nav = array_values(array_filter($nav, fn ($i) => $i['visible'] ?? true));
+        $nav = array_values(array_filter($nav, fn ($i, $k) => ! isset($i['caption']) || (isset($nav[$k + 1]) && ! isset($nav[$k + 1]['caption'])), ARRAY_FILTER_USE_BOTH));
 
         // Breadcrumb: section caption + page label of the active item.
         $crumbSection = 'Overview';
@@ -290,16 +298,16 @@
     <script src="{{ asset('backend/js/plugins/feather.min.js') }}"></script>
 
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <script src="{{ asset('backend/vendor/jquery-3.6.0/jquery.min.js') }}"></script>
+    <script src="{{ asset('backend/vendor/datatables-1.13.6/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('backend/vendor/datatables-1.13.6/dataTables.bootstrap5.min.js') }}"></script>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+    <script src="{{ asset('backend/vendor/toastr-2.1.4/toastr.min.js') }}"></script>
+    <script src="{{ asset('backend/vendor/choices-11.2.4/choices.min.js') }}"></script>
 
-    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.js"></script>
+    <script src="{{ asset('backend/vendor/jquery-ui-1.13.2/jquery-ui.min.js') }}"></script>
     <script src="{{ asset('backend/js/custom.js') }}"></script>
-    <script src="{{ asset('backend/js/crud.js') }}?v=5"></script>
+    <script src="{{ asset('backend/js/crud.js') }}?v=6"></script>
 
     <script>
         window.logoPaths = {

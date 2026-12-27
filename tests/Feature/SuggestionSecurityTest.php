@@ -113,6 +113,18 @@ test('a route stop must name a stop on the same route', function () {
         ->assertStatus(422)->assertJsonValidationErrors(['proposed_data.before_node_id']);
 });
 
+test('names with HTML are refused (no stored XSS)', function () {
+    $fx = suggFixture();
+
+    suggest($fx['user'], 'station', stationData($fx, ['name' => 'X<img src=x onerror=alert(1)>']))
+        ->assertStatus(422)->assertJsonValidationErrors(['proposed_data.name']);
+    suggest($fx['user'], 'station', stationData($fx, ['local_name' => '<script>alert(1)</script>']))
+        ->assertStatus(422)->assertJsonValidationErrors(['proposed_data.local_name']);
+    suggest($fx['user'], 'bus', ['bus_name' => '<b>Swift</b>', 'bus_number' => 'KL 08 CD 4321', 'bus_color' => 'Blue', 'bus_category' => 'Ordinary', 'operator_type' => 'Private'])
+        ->assertStatus(422)->assertJsonValidationErrors(['proposed_data.bus_name']);
+    suggest($fx['user'], 'station', stationData($fx, ['name' => "St. Mary's (Old) & Co"]))->assertStatus(201);
+});
+
 test('a bus number written differently is still a duplicate', function () {
     $fx = suggFixture();
 

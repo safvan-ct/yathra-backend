@@ -44,7 +44,7 @@ function storeData(data, url, method, table = "dataTable") {
 
 // Data Delete
 async function deleteItem(url, token, table = "dataTable") {
-    if (!confirm("Are you sure you want to delete this item?")) return;
+    if (!(await YDialog.confirm({ title: "Delete this item?", message: "This can't be undone." }))) return;
 
     showLoader();
     toastr.clear();

@@ -35,7 +35,8 @@ class DashboardController extends Controller
         ]);
 
         return view('backend.dashboard', $data + [
-            'staff'    => $staff,
+            'staff'          => $staff,
+            'canSeeActivity' => $canMonitor, // same roles as the activity-logs routes
             'greeting' => $this->greeting(),
             'health'   => $canMonitor ? $this->monitoringService->report('24h') : null,
         ]);
