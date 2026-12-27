@@ -27,8 +27,8 @@
             --status-critical: #dc3c3d;
             --series-1: #257de0;
             --series-2: #f47230;
-            --text-primary: #191919;
-            --text-secondary: #666666;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
         }
 
         .sh-badge {
@@ -40,7 +40,7 @@
             font-size: .78rem;
             font-weight: 600;
             color: var(--text-primary);
-            background: #f2f2f2;
+            background: #f1f5f9;
             white-space: nowrap;
         }
 
@@ -503,7 +503,7 @@
             // Shared, recessive styling: thin marks, light grid, text in text inks.
             const base = {
                 chart: { height: 260, toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit', foreColor: c('--text-secondary') },
-                grid: { borderColor: '#ececec', strokeDashArray: 0, xaxis: { lines: { show: false } } },
+                grid: { borderColor: '#e2e8f0', strokeDashArray: 0, xaxis: { lines: { show: false } } },
                 dataLabels: { enabled: false },
                 legend: { show: false },
                 xaxis: { categories: timeline.map(p => p.label), tickAmount: 8, labels: { rotate: 0, hideOverlappingLabels: true }, axisTicks: { show: false } },

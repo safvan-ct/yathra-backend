@@ -9,8 +9,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <link rel="shortcut icon" href="{{ asset('img/favicon.ico') }}" type="image/x-icon">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
-        id="main-font-link" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/phosphor/duotone/style.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/tabler-icons.min.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/feather.css') }}" />
@@ -68,7 +66,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=1" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=2" />
 
     @stack('styles')
 </head>
