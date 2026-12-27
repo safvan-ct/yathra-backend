@@ -543,7 +543,9 @@ test('money adds up per month and per bus', function () {
     asFleet($this, $fx['owner'], 'GET', 'money?month=2026-05')->assertJsonPath('data.income', 700)->assertJsonCount(1, 'data.entries');
     asFleet($this, $fx['owner'], 'GET', 'money?month=junk')->assertStatus(422);
     asFleet($this, $fx['other'], 'GET', 'money')->assertJsonPath('data.income', 0)->assertJsonCount(0, 'data.entries');
-    asFleet($this, $fx['owner'], 'GET', 'dashboard')->assertJsonPath('data.collection', 5000.1);
+    asFleet($this, $fx['owner'], 'GET', 'dashboard')->assertJsonPath('data.collection', 5000.1)
+        ->assertJsonPath('data.month', ['income' => 5000.1, 'expense' => 3000.2, 'profit' => 1999.9]);
+    asFleet($this, $fx['other'], 'GET', 'dashboard')->assertJsonPath('data.month.income', 0);
 
     $diesel = $june->json('data.entries.1.id');
     $body   = ['bus_id' => $fx['bus']->id, 'date' => '2026-06-19', 'category' => 'Collection', 'amount' => 50];

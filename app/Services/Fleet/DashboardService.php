@@ -15,7 +15,8 @@ class DashboardService
         protected FleetDayService $day,
         protected FleetDocumentRepositoryInterface $documents,
         protected BusServiceRecordRepositoryInterface $services,
-        protected FleetEntryRepositoryInterface $entries
+        protected FleetEntryRepositoryInterface $entries,
+        protected MoneyService $money
     ) {}
 
     public function get(int $operatorId): array
@@ -35,6 +36,7 @@ class DashboardService
             'trips_left'  => $left->count(),
             'running'     => $onRoad->count(),
             'collection'  => $this->entries->collectionOn($operatorId, $today->toDateString()),
+            'month'       => $this->money->monthTotals($operatorId, $today->format('Y-m')),
             'attention'   => array_values(array_filter([
                 $this->item('no_driver', $this->busesWithoutDriver($operatorId, $rows)),
                 $this->item('papers_expired', collect($papers->get('expired'))->map($paper)),

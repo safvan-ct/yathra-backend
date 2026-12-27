@@ -26,6 +26,12 @@ class MoneyService
         return ['month' => $month] + $this->totals($entries) + ['buses' => $perBus, 'entries' => $entries];
     }
 
+    /** Only the totals of the month: income, expense, profit. */
+    public function monthTotals(int $operatorId, string $month): array
+    {
+        return $this->totals($this->entries->between($operatorId, ...$this->range($month)));
+    }
+
     public function busMonth(int $operatorId, int $busId, string $month): array
     {
         return $this->totals($this->entries->between($operatorId, ...[...$this->range($month), $busId]));
