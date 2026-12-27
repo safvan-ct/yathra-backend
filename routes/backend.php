@@ -33,10 +33,10 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     Route::put('password', [ProfileController::class, 'password'])->name('password.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // Access control: Staff, Roles, Permissions are admin-only; Activity Logs admin + developer;
+    // Access control: Staff, Roles, Permissions and Activity Logs: admin + developer;
     // transit data and the Suggestion Hub need an active role. Dashboard and profile: any staff login.
     // Permission Routes
-    Route::prefix('permissions')->name('permissions.')->middleware('role:admin')->group(function () {
+    Route::prefix('permissions')->name('permissions.')->middleware('role:admin,developer')->group(function () {
         Route::get('/', [PermissionController::class, 'index'])->name('index');
         Route::get('/datatable', [PermissionController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [PermissionController::class, 'form'])->name('form');
@@ -46,7 +46,7 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     });
 
     // Role Routes
-    Route::prefix('roles')->name('roles.')->middleware('role:admin')->group(function () {
+    Route::prefix('roles')->name('roles.')->middleware('role:admin,developer')->group(function () {
         Route::get('/', [RoleController::class, 'index'])->name('index');
         Route::get('/datatable', [RoleController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [RoleController::class, 'form'])->name('form');
@@ -56,7 +56,7 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     });
 
     // Staff Routes
-    Route::prefix('staffs')->name('staffs.')->middleware('role:admin')->group(function () {
+    Route::prefix('staffs')->name('staffs.')->middleware('role:admin,developer')->group(function () {
         Route::get('/', [StaffController::class, 'index'])->name('index');
         Route::get('/datatable', [StaffController::class, 'datatable'])->name('datatable');
         Route::get('/form/{id?}', [StaffController::class, 'form'])->name('form');

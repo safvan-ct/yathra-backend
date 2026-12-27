@@ -129,10 +129,12 @@ class CRUD {
         toastr.clear();
         let resource = this.resource;
 
+        // "Edit operator" / "Add bus" (singular label; raw name when not mapped)
+        const label = Y_RESOURCE_LABELS[resource] || resource;
         $("#crudTitle").html(
             id
-                ? `Edit ${resource} <span id="infoMore"></span>`
-                : `Create ${resource} <span id="infoMore"></span>`,
+                ? `Edit ${label} <span id="infoMore"></span>`
+                : `Add ${label} <span id="infoMore"></span>`,
         );
         $("#crudBody").html("Loading...");
 

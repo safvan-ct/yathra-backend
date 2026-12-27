@@ -72,7 +72,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=11" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=12" />
 
     @stack('styles')
 </head>
@@ -92,7 +92,7 @@
         $roleNames  = $staffUser?->roles->pluck('name') ?? collect();
         $canMonitor = $roleNames->intersect(['admin', 'developer'])->isNotEmpty();
         $canData    = $roleNames->intersect(['admin', 'developer', 'staff'])->isNotEmpty();
-        $isAdmin    = $roleNames->contains('admin');
+        $canManageStaff = $roleNames->intersect(['admin', 'developer'])->isNotEmpty();
         $current    = Route::currentRouteName();
         $is         = fn ($patterns) => collect((array) $patterns)->contains(fn ($p) => Str::is($p, $current));
 
@@ -117,7 +117,7 @@
                 'badge' => $pendingSuggestions ?? 0, 'badge_title' => 'Suggestions waiting for review', 'visible' => $canData],
 
             ['caption' => 'Administration'],
-            ['label' => 'Staff & Access', 'icon' => 'users', 'visible' => $isAdmin, 'children' => [
+            ['label' => 'Staff & Access', 'icon' => 'users', 'visible' => $canManageStaff, 'children' => [
                 ['label' => 'Staff', 'route' => 'backend.staffs.index', 'match' => 'backend.staffs.*'],
                 ['label' => 'Roles', 'route' => 'backend.roles.index', 'match' => 'backend.roles.*'],
                 ['label' => 'Permissions', 'route' => 'backend.permissions.index', 'match' => 'backend.permissions.*'],
@@ -307,7 +307,7 @@
 
     <script src="{{ asset('backend/vendor/jquery-ui-1.13.2/jquery-ui.min.js') }}"></script>
     <script src="{{ asset('backend/js/custom.js') }}"></script>
-    <script src="{{ asset('backend/js/crud.js') }}?v=6"></script>
+    <script src="{{ asset('backend/js/crud.js') }}?v=7"></script>
 
     <script>
         window.logoPaths = {

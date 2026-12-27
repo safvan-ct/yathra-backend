@@ -561,3 +561,10 @@ table.dataTable { border-collapse: collapse !important; margin-top: .5rem !impor
 @media (prefers-reduced-motion: reduce) {
     .y-dialog, .y-dialog-card { transition: none; }
 }
+
+/* Grouped part of a wide form (e.g. operator form: Yathra Fleet owner login) */
+.y-form-panel { padding: 1rem 1.1rem; background: var(--y-surface); border: 1px solid var(--y-border); border-radius: var(--y-radius); }
+.y-form-panel-title { display: flex; align-items: center; gap: .4rem; margin: 0 0 .85rem; font-size: .95rem; font-weight: 600; color: var(--y-text); }
+.y-form-panel-title .ti { color: var(--y-brand-ink); font-size: 1.1rem; }
+.y-form-panel-note { display: flex; gap: .5rem; align-items: flex-start; padding: .6rem .75rem; border-radius: 10px; font-size: .8rem; line-height: 1.45; }
+.y-form-panel-note .ti { font-size: 1rem; margin-top: .1rem; flex-shrink: 0; }

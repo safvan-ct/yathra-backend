@@ -243,3 +243,25 @@ test('panel login is throttled and inactive staff are refused', function () {
     // Retry-After is 59 or 60 depending on when the second ticks over.
     expect(session('errors')->first('email'))->toMatch('/^Too many login attempts\. Please try again in \d+ seconds\.$/');
 });
+
+test('operator contact details are hidden from app users unless shown in the app', function () {
+    $shown  = \App\Models\Operator::forceCreate(['name' => 'Shown Travels', 'type' => 'Private', 'phone' => '9000000001', 'email' => 'shown@op.test', 'address' => 'Palakkad', 'is_public' => true, 'is_active' => true]);
+    $hidden = \App\Models\Operator::forceCreate(['name' => 'Quiet Travels', 'type' => 'Private', 'phone' => '9000000002', 'email' => 'quiet@op.test', 'address' => 'Thrissur', 'is_public' => false, 'is_active' => true]);
+
+    \Laravel\Sanctum\Sanctum::actingAs(makeUser(), ['user']);
+    $this->getJson("/api/v1/operators/{$hidden->id}")->assertOk()
+        ->assertJsonPath('data.name', 'Quiet Travels')
+        ->assertJsonPath('data.phone', null)->assertJsonPath('data.email', null)->assertJsonPath('data.address', null);
+    $this->getJson("/api/v1/operators/{$shown->id}")->assertOk()->assertJsonPath('data.phone', '9000000001');
+
+    $list = collect($this->getJson('/api/v1/operators')->assertOk()->json('data'))->keyBy('id');
+    expect($list[$hidden->id]['phone'])->toBeNull()->and($list[$shown->id]['phone'])->toBe('9000000001');
+
+    // nested in a bus as well
+    $bus = \App\Models\Bus::forceCreate(['operator_id' => $hidden->id, 'bus_name' => 'Quiet', 'bus_number' => 'KL 07 AB 1111', 'bus_number_code' => 'KL07AB1111', 'total_seats' => 40, 'is_active' => true]);
+    $this->getJson("/api/v1/buses/{$bus->id}")->assertOk()->assertJsonPath('data.operator.phone', null);
+
+    // staff still see everything
+    \Laravel\Sanctum\Sanctum::actingAs(makeStaff(), ['staff']);
+    $this->getJson("/api/v1/operators/{$hidden->id}")->assertOk()->assertJsonPath('data.phone', '9000000002')->assertJsonPath('data.address', 'Thrissur');
+});

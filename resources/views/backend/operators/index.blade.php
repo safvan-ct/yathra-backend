@@ -32,7 +32,7 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
-            CRUD.setResource('operators');
+            CRUD.setResource('operators', 'lg');
 
             const table = $('#dataTable').DataTable({
                 processing: true,

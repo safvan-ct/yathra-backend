@@ -189,14 +189,14 @@ test('route editor can import stops from another route', function () {
     $this->actingAs($admin, 'staff')->getJson('/backend/transit-routes/999999/stops')->assertNotFound();
 });
 
-test('staff, roles and permissions are admin-only', function (string $role, int $status) {
+test('staff, roles and permissions are for admin and developer only', function (string $role, int $status) {
     $staff = panelStaff($role, "{$role}@yathra.test");
 
     foreach (['/backend/staffs', '/backend/staffs/datatable', '/backend/roles', '/backend/permissions'] as $path) {
         $this->actingAs($staff, 'staff')->get($path)->assertStatus($status);
     }
 
-    // A non-admin can't create an admin account for themselves either.
+    // Without admin or developer, they can't create an admin account for themselves either.
     if ($status === 403) {
         $this->actingAs($staff, 'staff')->postJson('/backend/staffs', [
             'name' => 'Sneaky', 'email' => 'sneaky@yathra.test', 'password' => 'secret123',
@@ -206,7 +206,7 @@ test('staff, roles and permissions are admin-only', function (string $role, int 
     }
 })->with([
     'admin'     => ['admin', 200],
-    'developer' => ['developer', 403],
+    'developer' => ['developer', 200],
     'staff'     => ['staff', 403],
 ]);
 
