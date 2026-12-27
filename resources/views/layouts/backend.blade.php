@@ -72,7 +72,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=12" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=16" />
 
     @stack('styles')
 </head>
@@ -110,11 +110,13 @@
             ['label' => 'Fleet', 'icon' => 'bus', 'visible' => $canData, 'children' => [
                 ['label' => 'Operators', 'route' => 'backend.operators.index', 'match' => 'backend.operators.*'],
                 ['label' => 'Buses & Trips', 'route' => 'backend.buses.index', 'match' => ['backend.buses.*', 'backend.trips.*']],
+                ['label' => 'Removed', 'route' => 'backend.removed.index', 'match' => 'backend.removed.*'],
             ]],
 
             ['caption' => 'Community'],
             ['label' => 'Suggestion Hub', 'icon' => 'message-2', 'route' => 'backend.suggestions.index', 'match' => 'backend.suggestions.*',
                 'badge' => $pendingSuggestions ?? 0, 'badge_title' => 'Suggestions waiting for review', 'visible' => $canData],
+            ['label' => 'Customers', 'icon' => 'user', 'route' => 'backend.customers.index', 'match' => 'backend.customers.*', 'visible' => $canMonitor],
 
             ['caption' => 'Administration'],
             ['label' => 'Staff & Access', 'icon' => 'users', 'visible' => $canManageStaff, 'children' => [
@@ -307,7 +309,7 @@
 
     <script src="{{ asset('backend/vendor/jquery-ui-1.13.2/jquery-ui.min.js') }}"></script>
     <script src="{{ asset('backend/js/custom.js') }}"></script>
-    <script src="{{ asset('backend/js/crud.js') }}?v=7"></script>
+    <script src="{{ asset('backend/js/crud.js') }}?v=8"></script>
 
     <script>
         window.logoPaths = {

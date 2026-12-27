@@ -7,6 +7,7 @@ use App\Http\Resources\ApiResponse;
 use App\Http\Resources\StationResource;
 use App\Models\Station;
 use App\Http\Resources\TripResource;
+use App\Services\TripDayService;
 use App\Services\TripService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,12 +15,15 @@ use Illuminate\Http\Request;
 class TripController
 {
     public function __construct(
-        protected TripService $tripService
+        protected TripService $tripService,
+        protected TripDayService $tripDay
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
+        $this->tripDay->apply($trips);
+
         return ApiResponse::paginated(TripResource::collection($trips), 'Trips retrieved', 200);
     }
 
@@ -35,6 +39,8 @@ class TripController
         if (! $trip) {
             return ApiResponse::error('Trip not found', null, 404);
         }
+
+        $this->tripDay->apply([$trip]);
 
         return ApiResponse::success(new TripResource($trip), 'Trip retrieved', 200);
     }

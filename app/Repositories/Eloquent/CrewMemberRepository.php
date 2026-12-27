@@ -15,9 +15,18 @@ class CrewMemberRepository implements CrewMemberRepositoryInterface
             $query->where('role', (string) $filters['role']);
         }
 
+        // driver=1: drivers only, driver=0: everyone else.
+        if (isset($filters['driver']) && is_scalar($filters['driver'])) {
+            $query->where('role', filter_var($filters['driver'], FILTER_VALIDATE_BOOL) ? '=' : '!=', 'Driver');
+        }
+
+        if (isset($filters['is_active']) && is_scalar($filters['is_active'])) {
+            $query->where('is_active', filter_var($filters['is_active'], FILTER_VALIDATE_BOOL));
+        }
+
         if (! empty($filters['search']) && is_scalar($filters['search'])) {
             $search = (string) $filters['search'];
-            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"));
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")->orWhere('role', 'like', "%{$search}%"));
         }
 
         return $query->orderBy('name')->orderBy('id')->paginate($perPage);

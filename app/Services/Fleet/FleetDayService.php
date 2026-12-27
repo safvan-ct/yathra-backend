@@ -2,42 +2,101 @@
 namespace App\Services\Fleet;
 
 use App\Models\Bus;
+use App\Models\Operator;
 use App\Models\Trip;
+use App\Models\TripDayStatus;
+use App\Repositories\Interfaces\TripDayStatusRepositoryInterface;
 use App\Repositories\Interfaces\TripSubstitutionRepositoryInterface;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
-/** What an operator runs on one date, after replacement buses are applied. */
+/** What an operator runs on one date, after replacement buses, delays and cancellations of that date. */
 class FleetDayService
 {
-    public function __construct(protected TripSubstitutionRepositoryInterface $substitutions) {}
+    public function __construct(
+        protected TripSubstitutionRepositoryInterface $substitutions,
+        protected TripDayStatusRepositoryInterface $statuses
+    ) {}
+
+    /** First statement of a transaction that changes a day: one change at a time per operator. */
+    public function lock(int $operatorId): void
+    {
+        Operator::whereKey($operatorId)->lockForUpdate()->first();
+    }
 
     /**
-     * Trips running on the date, by departure: [{ trip, bus (the one really running), substitution|null }].
+     * Trips running on the date, by departure. A trip stopped in the weekly timetable (status Cancelled) is left out.
+     * bus = the one really running; status = Active | Late | Cancelled on this date.
      * Days are filtered in PHP (an owner has few trips) so this also works on SQLite.
      *
-     * @return Collection<int, array{trip: Trip, bus: Bus, substitution: ?\App\Models\TripSubstitution}>
+     * @return Collection<int, array{trip: Trip, bus: Bus, substitution: ?\App\Models\TripSubstitution, status: string, delay: int, reason: ?string}>
      */
     public function tripsOn(int $operatorId, CarbonInterface $date): Collection
     {
-        $swaps = $this->substitutions->onDate($operatorId, $date->toDateString())->keyBy('trip_id');
-
-        return Trip::with(['bus.crew', 'route.origin', 'route.destination', 'route.nodes.station'])
+        $trips = Trip::with(['bus.crew', 'route.origin', 'route.destination', 'route.nodes.station'])
             ->whereHas('bus', fn ($q) => $q->where('operator_id', $operatorId))
             ->where('is_active', true)
+            ->where('status', '!=', 'Cancelled')
             ->orderBy('departure_time')->orderBy('id')
             ->get()
             ->filter(fn (Trip $trip) => ! empty(((array) $trip->days_of_week)[$date->dayOfWeek]))
-            ->map(fn (Trip $trip) => [
-                'trip'         => $trip,
-                'bus'          => $swaps->get($trip->id)?->substituteBus ?? $trip->bus,
-                'substitution' => $swaps->get($trip->id),
-            ])
             ->values();
+
+        $swaps    = $this->substitutions->onDate($operatorId, $date->toDateString())->keyBy('trip_id');
+        $statuses = $this->statuses->onDate($trips->modelKeys(), $date->toDateString())->keyBy('trip_id');
+
+        return $trips->map(fn (Trip $trip) => [
+            'trip'         => $trip,
+            'bus'          => $swaps->get($trip->id)?->substituteBus ?? $trip->bus,
+            'substitution' => $swaps->get($trip->id),
+            'status'       => $statuses->get($trip->id)?->status ?? 'Active',
+            'delay'        => $statuses->get($trip->id)?->delay_minutes ?? 0,
+            'reason'       => $statuses->get($trip->id)?->reason,
+        ]);
     }
 
-    /** JSON rows for GET /fleet/today. */
-    public function today(int $operatorId): array
+    /** The trip's end time on that date, its delay included, has passed. */
+    public function isOver(array $row, CarbonInterface $date): bool
+    {
+        return $date->copy()->setTimeFromTimeString($row['trip']->arrival_time)->addMinutes($row['delay'])->lte(now());
+    }
+
+    /** Refuses when the bus already runs another trip at the time of $trip. Uses timetable times, without delays. */
+    public function refuseIfBusy(int $operatorId, Bus $bus, Trip $trip, CarbonInterface $date, string $field): void
+    {
+        $busy = $this->clashing($this->tripsOn($operatorId, $date), $trip)->first(fn ($r) => $r['bus']->id === $bus->id);
+
+        if ($busy) {
+            throw ValidationException::withMessages([$field => ["{$bus->bus_number} is on another trip at that time ("
+                . substr($busy['trip']->departure_time, 0, 5) . '–' . substr($busy['trip']->arrival_time, 0, 5) . ').']]);
+        }
+    }
+
+    /** Buses that cannot replace the bus of this trip on that date: its own bus, and those on another trip at that time. */
+    public function unfitBusIds(int $operatorId, int $tripId, CarbonInterface $date): array
+    {
+        $rows = $this->tripsOn($operatorId, $date);
+        $row  = $rows->first(fn ($r) => $r['trip']->id === $tripId);
+        if (! $row) {
+            throw ValidationException::withMessages(['free_for_trip' => ['This trip does not run on that date.']]);
+        }
+
+        return $this->clashing($rows, $row['trip'])->map(fn ($r) => $r['bus']->id)
+            ->push($row['trip']->bus_id, $row['bus']->id)->unique()->values()->all();
+    }
+
+    /** The other running trips whose timetable times overlap those of $trip. */
+    protected function clashing(Collection $rows, Trip $trip): Collection
+    {
+        return $rows->filter(fn ($r) => $r['trip']->id !== $trip->id
+            && $r['status'] !== TripDayStatus::CANCELLED
+            && $trip->departure_time < $r['trip']->arrival_time
+            && $trip->arrival_time > $r['trip']->departure_time);
+    }
+
+    /** JSON rows for GET /fleet/day. */
+    public function day(int $operatorId, CarbonInterface $date): array
     {
         $bus = function (Bus $b) {
             $person = fn ($c) => $c?->only(['id', 'name', 'phone', 'role']);
@@ -48,11 +107,13 @@ class FleetDayService
             ];
         };
 
-        return $this->tripsOn($operatorId, today())->map(fn ($row) => [
+        return $this->tripsOn($operatorId, $date)->map(fn ($row) => [
             'id'             => $row['trip']->id,
             'departure_time' => $row['trip']->departure_time,
             'arrival_time'   => $row['trip']->arrival_time,
-            'status'         => $row['trip']->status,
+            'status'         => $row['status'],
+            'delay_minutes'  => $row['delay'],
+            'reason'         => $row['reason'],
             'bus'            => $bus($row['bus']),
             'usual_bus'      => $row['substitution'] ? $row['trip']->bus->only(['id', 'bus_name', 'bus_number']) : null,
             'substitution'   => $row['substitution']?->only(['id', 'reason']),
@@ -69,44 +130,5 @@ class FleetDayService
                 ])->values() ?? [],
             ],
         ])->all();
-    }
-
-    public function dashboard(int $operatorId): array
-    {
-        $rows    = $this->tripsOn($operatorId, today());
-        $running = $rows->filter(fn ($r) => $r['trip']->status !== 'Cancelled');
-
-        return [
-            'buses'        => Bus::where('operator_id', $operatorId)->count(),
-            'trips_today'  => $running->count(),
-            'crew_on_duty' => $running->flatMap(fn ($r) => $r['bus']->crew->pluck('id'))->unique()->count(),
-            'alerts'       => $this->alerts($rows),
-        ];
-    }
-
-    /** Problems first, then replacements, then trips on the road now. */
-    protected function alerts(Collection $rows): array
-    {
-        $now   = now()->format('H:i:s');
-        $route = fn ($r) => ($r['trip']->route?->origin?->name ?? '?') . ' → ' . ($r['trip']->route?->destination?->name ?? '?');
-        $alert = fn (string $type, array $r, string $text) => [
-            'type' => $type, 'trip_id' => $r['trip']->id, 'text' => $text, 'time' => $r['trip']->departure_time,
-        ];
-        $left = $rows->filter(fn ($r) => $r['trip']->arrival_time > $now);
-
-        $noDriver = $left->filter(fn ($r) => $r['trip']->status !== 'Cancelled' && ! $r['bus']->crew->contains(fn ($c) => $c->isDriver()))
-            ->unique(fn ($r) => $r['bus']->id)
-            ->map(fn ($r) => $alert('no_driver', $r, "{$r['bus']->bus_number} has trips today but no driver"));
-
-        $status = $left->whereIn('trip.status', ['Cancelled', 'Delayed'])
-            ->map(fn ($r) => $alert(strtolower($r['trip']->status), $r, "{$r['bus']->bus_number} · {$route($r)}"));
-
-        $swaps = $left->filter(fn ($r) => $r['substitution'])
-            ->map(fn ($r) => $alert('substitution', $r, "{$r['bus']->bus_number} replaces {$r['trip']->bus->bus_number} · {$route($r)}"));
-
-        $onRoad = $left->filter(fn ($r) => $r['trip']->status !== 'Cancelled' && $r['trip']->departure_time <= $now)
-            ->map(fn ($r) => $alert('on_trip', $r, "{$r['bus']->bus_number} · {$route($r)}"));
-
-        return $noDriver->concat($status)->concat($swaps)->concat($onRoad)->values()->all();
     }
 }

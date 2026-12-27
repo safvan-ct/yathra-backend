@@ -11,7 +11,8 @@ class TripService
 {
     public function __construct(
         protected TripRepositoryInterface $tripRepository,
-        protected ActivityLogService $activityLogService
+        protected ActivityLogService $activityLogService,
+        protected TripDayService $tripDay
     ) {}
 
     public function list(array $filters = [], int $perPage = 15)
@@ -165,12 +166,12 @@ class TripService
 
     public function getBusesBetweenStations(int $from, int $to)
     {
-        return $this->tripRepository->tripBusesWithoutWait($from, $to);
+        return $this->tripDay->apply($this->tripRepository->tripBusesWithoutWait($from, $to));
     }
 
     public function getTripsAtStation(int $stationId)
     {
-        return $this->tripRepository->tripsAtStation($stationId);
+        return $this->tripDay->apply($this->tripRepository->tripsAtStation($stationId));
     }
 
     protected function validateTripInputs(array $data, ?int $excludeTripId = null): void

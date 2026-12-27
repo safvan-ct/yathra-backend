@@ -2925,7 +2925,7 @@
                     }
                 },
                 {
-                    "name": "Today",
+                    "name": "Trips of a Day",
                     "request": {
                         "auth": {
                             "type": "bearer",
@@ -2949,7 +2949,7 @@
                             }
                         ],
                         "url": {
-                            "raw": "{{base_url}}/api/v1/fleet/today",
+                            "raw": "{{base_url}}/api/v1/fleet/day?date=2026-12-28",
                             "host": [
                                 "{{base_url}}"
                             ],
@@ -2957,7 +2957,103 @@
                                 "api",
                                 "v1",
                                 "fleet",
-                                "today"
+                                "day"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Set Day Status",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/trips/1/day-status",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "trips",
+                                "1",
+                                "day-status"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"date\": \"2026-12-28\",\n  \"status\": \"Late\",\n  \"delay_minutes\": 15,\n  \"reason\": \"Traffic\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Undo Day Status",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/trips/1/day-status?date=2026-12-28",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "trips",
+                                "1",
+                                "day-status"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                }
                             ]
                         }
                     }
@@ -2987,7 +3083,7 @@
                             }
                         ],
                         "url": {
-                            "raw": "{{base_url}}/api/v1/fleet/buses",
+                            "raw": "{{base_url}}/api/v1/fleet/buses?per_page=10&page=1&search=1234",
                             "host": [
                                 "{{base_url}}"
                             ],
@@ -2996,6 +3092,115 @@
                                 "v1",
                                 "fleet",
                                 "buses"
+                            ],
+                            "query": [
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "search",
+                                    "value": "1234"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Buses Free for a Trip",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/buses?free_for_trip=1&date=2026-12-28&per_page=10&page=1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "buses"
+                            ],
+                            "query": [
+                                {
+                                    "key": "free_for_trip",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Bus",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/buses/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "buses",
+                                "1"
                             ]
                         }
                     }
@@ -3193,7 +3398,7 @@
                             }
                         ],
                         "url": {
-                            "raw": "{{base_url}}/api/v1/fleet/crew",
+                            "raw": "{{base_url}}/api/v1/fleet/crew?per_page=10&page=1&search=driver",
                             "host": [
                                 "{{base_url}}"
                             ],
@@ -3202,6 +3407,20 @@
                                 "v1",
                                 "fleet",
                                 "crew"
+                            ],
+                            "query": [
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "search",
+                                    "value": "driver"
+                                }
                             ]
                         }
                     }
@@ -3355,7 +3574,7 @@
                             }
                         ],
                         "url": {
-                            "raw": "{{base_url}}/api/v1/fleet/trips",
+                            "raw": "{{base_url}}/api/v1/fleet/trips?per_page=10&page=1&bus_id=1",
                             "host": [
                                 "{{base_url}}"
                             ],
@@ -3364,6 +3583,20 @@
                                 "v1",
                                 "fleet",
                                 "trips"
+                            ],
+                            "query": [
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "bus_id",
+                                    "value": "1"
+                                }
                             ]
                         }
                     }
@@ -3606,6 +3839,512 @@
                                 "v1",
                                 "fleet",
                                 "substitutions",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List Papers",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/documents",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "documents"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add Paper",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/documents",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "documents"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"bus_id\": 1,\n  \"type\": \"Insurance\",\n  \"number\": \"POL-1\",\n  \"expires_on\": \"2027-06-30\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Update Paper",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/documents/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "documents",
+                                "1"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"number\": \"POL-2\",\n  \"expires_on\": \"2028-06-30\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove Paper",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/documents/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "documents",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List Services",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/services?per_page=10&page=1&bus_id=1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "services"
+                            ],
+                            "query": [
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "bus_id",
+                                    "value": "1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add Service",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/services",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "services"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"bus_id\": 1,\n  \"date\": \"2026-12-27\",\n  \"work\": \"Oil change\",\n  \"cost\": 3500,\n  \"note\": null,\n  \"next_due_on\": \"2027-03-27\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Update Service",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/services/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "services",
+                                "1"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"date\": \"2026-12-27\",\n  \"work\": \"Oil change\",\n  \"cost\": 3600,\n  \"note\": null,\n  \"next_due_on\": null\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove Service",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/services/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "services",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Money of a Month",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/money?month=2026-12",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "money"
+                            ],
+                            "query": [
+                                {
+                                    "key": "month",
+                                    "value": "2026-12"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add Entries",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/entries",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "entries"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"bus_id\": 1,\n  \"date\": \"2026-12-27\",\n  \"note\": null,\n  \"items\": [\n    {\n      \"category\": \"Collection\",\n      \"amount\": 12500\n    },\n    {\n      \"category\": \"Diesel\",\n      \"amount\": 4000\n    }\n  ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Update Entry",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/entries/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "entries",
+                                "1"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"bus_id\": 1,\n  \"date\": \"2026-12-27\",\n  \"category\": \"Diesel\",\n  \"amount\": 4500,\n  \"note\": null\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove Entry",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/entries/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "entries",
                                 "1"
                             ]
                         }

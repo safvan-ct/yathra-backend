@@ -2,6 +2,7 @@
 namespace App\Services\Fleet;
 
 use App\Models\Bus;
+use App\Models\TripDayStatus;
 use App\Models\TripSubstitution;
 use App\Repositories\Interfaces\TripSubstitutionRepositoryInterface;
 use Carbon\Carbon;
@@ -24,25 +25,24 @@ class SubstitutionService
     public function create(int $operatorId, int $userId, array $data): TripSubstitution
     {
         return DB::transaction(function () use ($operatorId, $userId, $data) {
-            // Lock the replacement bus so two requests cannot book it for the same time.
-            $bus = Bus::where('operator_id', $operatorId)->lockForUpdate()->find($data['substitute_bus_id']);
+            $this->day->lock($operatorId);
+            $bus = Bus::where('operator_id', $operatorId)->find($data['substitute_bus_id']);
             if (! $bus || ! $bus->is_active) {
                 $this->fail('substitute_bus_id', 'Pick one of your active buses.');
             }
 
             $date = Carbon::createFromFormat('Y-m-d', $data['date'])->startOfDay();
-            $rows = $this->day->tripsOn($operatorId, $date);
-            $row  = $rows->first(fn ($r) => $r['trip']->id === (int) $data['trip_id']);
+            $row  = $this->day->tripsOn($operatorId, $date)->first(fn ($r) => $r['trip']->id === (int) $data['trip_id']);
 
             if (! $row) {
                 $this->fail('trip_id', 'This trip does not run on that date.');
             }
             $trip = $row['trip'];
 
-            if ($trip->status === 'Cancelled') {
-                $this->fail('trip_id', 'This trip is cancelled.');
+            if ($row['status'] === TripDayStatus::CANCELLED) {
+                $this->fail('trip_id', 'This trip is cancelled on that date.');
             }
-            if ($date->isToday() && $trip->arrival_time <= now()->format('H:i:s')) {
+            if ($this->day->isOver($row, $date)) {
                 $this->fail('date', 'This trip is already over today. Pick a later date.');
             }
             if ($this->substitutions->existsFor($trip->id, $data['date'])) {
@@ -52,14 +52,7 @@ class SubstitutionService
                 $this->fail('substitute_bus_id', 'Pick a different bus from the usual one.');
             }
 
-            $busy = $rows->first(fn ($r) => $r['bus']->id === $bus->id
-                && $r['trip']->status !== 'Cancelled'
-                && $trip->departure_time < $r['trip']->arrival_time
-                && $trip->arrival_time > $r['trip']->departure_time);
-            if ($busy) {
-                $this->fail('substitute_bus_id', "{$bus->bus_number} is on another trip at that time ("
-                    . substr($busy['trip']->departure_time, 0, 5) . '–' . substr($busy['trip']->arrival_time, 0, 5) . ').');
-            }
+            $this->day->refuseIfBusy($operatorId, $bus, $trip, $date, 'substitute_bus_id');
 
             return $this->substitutions->create([
                 'trip_id'           => $trip->id,
@@ -73,7 +66,24 @@ class SubstitutionService
 
     public function cancel(int $operatorId, int $id): bool
     {
-        return (bool) $this->substitutions->find($operatorId, $id)?->delete();
+        return DB::transaction(function () use ($operatorId, $id) {
+            $this->day->lock($operatorId);
+            $swap = $this->substitutions->find($operatorId, $id);
+            if (! $swap) {
+                return false;
+            }
+
+            // The usual bus runs again: refuse when the trip is over or that bus is needed elsewhere.
+            $row = $this->day->tripsOn($operatorId, $swap->date)->first(fn ($r) => $r['trip']->id === $swap->trip_id);
+            if ($row) {
+                if ($this->day->isOver($row, $swap->date)) {
+                    $this->fail('date', 'This trip is already over.');
+                }
+                $this->day->refuseIfBusy($operatorId, $swap->trip->bus, $swap->trip, $swap->date, 'date');
+            }
+
+            return (bool) $swap->delete();
+        });
     }
 
     protected function fail(string $field, string $message): never

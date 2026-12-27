@@ -77,7 +77,7 @@ window.YDialog = YDialog;
 // "buses" -> "bus" for dialog titles
 const Y_RESOURCE_LABELS = {
     buses: "bus", cities: "city", districts: "district", operators: "operator", permissions: "permission",
-    roles: "role", staffs: "staff member", states: "state", stations: "station", "transit-routes": "route", trips: "trip",
+    customers: "customer", roles: "role", staffs: "staff member", states: "state", stations: "station", "transit-routes": "route", trips: "trip",
 };
 
 class CRUD {

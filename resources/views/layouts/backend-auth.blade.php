@@ -18,7 +18,7 @@
     <meta name="theme-color" content="#0d6efd">
     <link rel="stylesheet" href="{{ asset('backend/css/style.css') }}" id="main-style-link" />
     <link rel="stylesheet" href="{{ asset('backend/css/style-preset.css') }}" />
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=12" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=16" />
 </head>
 
 <body>

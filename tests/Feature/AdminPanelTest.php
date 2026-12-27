@@ -84,6 +84,8 @@ test('every admin list page renders with the shared page head and active menu it
     ['/backend/transit-routes', 'Routes'],
     ['/backend/operators', 'Operators'],
     ['/backend/buses', 'Buses'],
+    ['/backend/customers', 'Customers'],
+    ['/backend/removed', 'Removed buses'],
     ['/backend/staffs', 'Staff'],
     ['/backend/roles', 'Roles'],
     ['/backend/permissions', 'Permissions'],

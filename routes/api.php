@@ -78,11 +78,15 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['auth:sanctum', 'fleet', 'throttle:api-read'])->group(function () {
             Route::get('dashboard', [Fleet\DayController::class, 'dashboard']);
-            Route::get('today', [Fleet\DayController::class, 'today']);
+            Route::get('day', [Fleet\DayController::class, 'show']);
             Route::get('buses', [Fleet\BusController::class, 'index']);
+            Route::get('buses/{id}', [Fleet\BusController::class, 'show'])->whereNumber('id');
             Route::get('crew', [Fleet\CrewController::class, 'index']);
             Route::get('trips', [Fleet\TripController::class, 'index']);
             Route::get('substitutions', [Fleet\SubstitutionController::class, 'index']);
+            Route::get('documents', [Fleet\DocumentController::class, 'index']);
+            Route::get('services', [Fleet\ServiceController::class, 'index']);
+            Route::get('money', [Fleet\MoneyController::class, 'show']);
         });
 
         Route::middleware(['auth:sanctum', 'fleet', 'throttle:api-write'])->whereNumber('id')->group(function () {
@@ -99,8 +103,23 @@ Route::prefix('v1')->group(function () {
             Route::put('trips/{id}', [Fleet\TripController::class, 'update']);
             Route::delete('trips/{id}', [Fleet\TripController::class, 'destroy']);
 
+            Route::put('trips/{id}/day-status', [Fleet\DayController::class, 'saveStatus']);
+            Route::delete('trips/{id}/day-status', [Fleet\DayController::class, 'undoStatus']);
+
             Route::post('substitutions', [Fleet\SubstitutionController::class, 'store']);
             Route::delete('substitutions/{id}', [Fleet\SubstitutionController::class, 'destroy']);
+
+            Route::post('documents', [Fleet\DocumentController::class, 'store']);
+            Route::put('documents/{id}', [Fleet\DocumentController::class, 'update']);
+            Route::delete('documents/{id}', [Fleet\DocumentController::class, 'destroy']);
+
+            Route::post('services', [Fleet\ServiceController::class, 'store']);
+            Route::put('services/{id}', [Fleet\ServiceController::class, 'update']);
+            Route::delete('services/{id}', [Fleet\ServiceController::class, 'destroy']);
+
+            Route::post('entries', [Fleet\MoneyController::class, 'store']);
+            Route::put('entries/{id}', [Fleet\MoneyController::class, 'update']);
+            Route::delete('entries/{id}', [Fleet\MoneyController::class, 'destroy']);
         });
     });
 

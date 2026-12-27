@@ -13,6 +13,10 @@ use App\Models\State;
 use App\Models\Station;
 use App\Models\TransitRoute;
 use App\Models\Trip;
+use App\Models\FleetDocument;
+use App\Models\BusServiceRecord;
+use App\Models\FleetEntry;
+use App\Models\TripDayStatus;
 use App\Models\TripSubstitution;
 use App\Models\User;
 use App\Observers\ActivityLogObserver;
@@ -31,6 +35,10 @@ use App\Repositories\Eloquent\StationRepository;
 use App\Repositories\Eloquent\SuggestionRepository;
 use App\Repositories\Eloquent\TransitRouteRepository;
 use App\Repositories\Eloquent\TripRepository;
+use App\Repositories\Eloquent\FleetDocumentRepository;
+use App\Repositories\Eloquent\BusServiceRecordRepository;
+use App\Repositories\Eloquent\FleetEntryRepository;
+use App\Repositories\Eloquent\TripDayStatusRepository;
 use App\Repositories\Eloquent\TripSubstitutionRepository;
 use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Interfaces\BusRepositoryInterface;
@@ -48,6 +56,10 @@ use App\Repositories\Interfaces\StationRepositoryInterface;
 use App\Repositories\Interfaces\SuggestionRepositoryInterface;
 use App\Repositories\Interfaces\TransitRouteRepositoryInterface;
 use App\Repositories\Interfaces\TripRepositoryInterface;
+use App\Repositories\Interfaces\FleetDocumentRepositoryInterface;
+use App\Repositories\Interfaces\BusServiceRecordRepositoryInterface;
+use App\Repositories\Interfaces\FleetEntryRepositoryInterface;
+use App\Repositories\Interfaces\TripDayStatusRepositoryInterface;
 use App\Repositories\Interfaces\TripSubstitutionRepositoryInterface;
 use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Support\Monitoring\RequestMetrics;
@@ -89,6 +101,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(RoleRepositoryInterface::class, RoleRepository::class);
         $this->app->bind(CrewMemberRepositoryInterface::class, CrewMemberRepository::class);
         $this->app->bind(TripSubstitutionRepositoryInterface::class, TripSubstitutionRepository::class);
+        $this->app->bind(TripDayStatusRepositoryInterface::class, TripDayStatusRepository::class);
+        $this->app->bind(FleetDocumentRepositoryInterface::class, FleetDocumentRepository::class);
+        $this->app->bind(BusServiceRecordRepositoryInterface::class, BusServiceRecordRepository::class);
+        $this->app->bind(FleetEntryRepositoryInterface::class, FleetEntryRepository::class);
     }
 
     /**
@@ -113,6 +129,10 @@ class AppServiceProvider extends ServiceProvider
             Trip::class,
             CrewMember::class,
             TripSubstitution::class,
+            TripDayStatus::class,
+            FleetDocument::class,
+            BusServiceRecord::class,
+            FleetEntry::class,
         ];
 
         foreach ($models as $model) {

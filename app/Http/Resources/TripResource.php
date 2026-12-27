@@ -16,6 +16,8 @@ class TripResource extends JsonResource
             'arrival_time'   => $this->arrival_time,
             'days_of_week'   => $this->days_of_week,
             'status'         => $this->status,
+            // Today's change by the owner (TripDayService::apply); only where the controller asked for it.
+            'today'          => $this->when(array_key_exists('today', $this->resource->getAttributes()), fn () => $this->today),
             'bus'            => new BusResource($this->whenLoaded('bus')),
             'route'          => new TransitRouteResource($this->whenLoaded('route')),
         ];

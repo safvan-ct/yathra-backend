@@ -28,7 +28,7 @@ class TripRepository implements TripRepositoryInterface
         }
 
         if (isset($filters['active_only']) && (bool) $filters['active_only']) {
-            $query->where('status', 'Active');
+            $query->whereIn('status', ['Active', 'Delayed']);
         }
 
         if (isset($filters['day_index'])) {
@@ -127,7 +127,7 @@ class TripRepository implements TripRepositoryInterface
             ->join('route_nodes as rn_to', fn($join) => $join->on('rn_to.route_id', '=', 'ts.route_id')->where('rn_to.station_id', $to))
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
-            ->where('ts.status', 'Active')
+            ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
             ->whereNull('ts.deleted_at')
             ->whereNull('b.deleted_at')
 
@@ -358,7 +358,7 @@ class TripRepository implements TripRepositoryInterface
             ->join('route_nodes as rn_to', fn($join) => $join->on('rn_to.route_id', '=', 'ts.route_id')->where('rn_to.station_id', $to))
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
-            ->where('ts.status', 'Active')
+            ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
             ->whereNull('ts.deleted_at')
             ->whereNull('b.deleted_at')
 
@@ -562,7 +562,7 @@ class TripRepository implements TripRepositoryInterface
             ->join('stations as d', 'd.id', '=', 'r.destination_id')
             ->where(fn($q) => $q->where('rn.station_id', $stationId)
                 ->orWhereIn('rn.station_id', fn($sub) => $sub->select('id')->from('stations')->where('parent_id', $stationId)))
-            ->where('ts.status', 'Active')
+            ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
             ->whereNull('ts.deleted_at')
             ->whereNull('b.deleted_at')
             ->where('b.is_active', true)

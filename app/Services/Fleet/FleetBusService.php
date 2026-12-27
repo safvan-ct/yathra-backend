@@ -6,6 +6,7 @@ use App\Models\CrewMember;
 use App\Repositories\Interfaces\CrewMemberRepositoryInterface;
 use App\Repositories\Interfaces\TripSubstitutionRepositoryInterface;
 use App\Services\BusService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,7 +16,8 @@ class FleetBusService
     public function __construct(
         protected BusService $busService,
         protected CrewMemberRepositoryInterface $crew,
-        protected TripSubstitutionRepositoryInterface $substitutions
+        protected TripSubstitutionRepositoryInterface $substitutions,
+        protected FleetDayService $day
     ) {}
 
     public function list(int $operatorId, array $filters = [], int $perPage = 15)
@@ -24,10 +26,17 @@ class FleetBusService
 
         if (! empty($filters['search']) && is_scalar($filters['search'])) {
             $search = (string) $filters['search'];
-            $query->where(fn ($q) => $q->where('bus_number', 'like', "%{$search}%")->orWhere('bus_name', 'like', "%{$search}%"));
+            $code   = preg_replace('/[^A-Z0-9]/', '', strtoupper($search)); // "kl10ab" also finds "KL 10 AB 1234"
+            $query->where(fn ($q) => $q->where('bus_name', 'like', "%{$search}%")->orWhere('bus_number', 'like', "%{$search}%")
+                ->when($code !== '', fn ($q) => $q->orWhere('bus_number_code', 'like', "%{$code}%")));
         }
 
-        return $query->orderBy('bus_number')->paginate($perPage);
+        if (! empty($filters['free_for_trip'])) {
+            $date = Carbon::createFromFormat('Y-m-d', $filters['date'])->startOfDay();
+            $query->where('is_active', true)->whereNotIn('id', $this->day->unfitBusIds($operatorId, (int) $filters['free_for_trip'], $date));
+        }
+
+        return $query->orderBy('bus_number')->orderBy('id')->paginate($perPage);
     }
 
     public function find(int $operatorId, int $id): ?Bus

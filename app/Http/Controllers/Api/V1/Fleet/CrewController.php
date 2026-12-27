@@ -14,7 +14,7 @@ class CrewController
 
     public function index(Request $request): JsonResponse
     {
-        $crew = $this->crew->list($request->user()->operator_id, $request->only(['role', 'search']), $request->perPage());
+        $crew = $this->crew->list($request->user()->operator_id, $request->only(['role', 'search', 'driver', 'is_active']), $request->perPage());
 
         return ApiResponse::paginated(CrewResource::collection($crew), 'Staff retrieved');
     }

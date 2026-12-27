@@ -3,11 +3,13 @@
 use App\Http\Controllers\Backend\ActivityLogController;
 use App\Http\Controllers\Backend\Auth\LoginController;
 use App\Http\Controllers\Backend\BusController;
+use App\Http\Controllers\Backend\CustomerController;
 use App\Http\Controllers\Backend\DashboardController;
 use App\Http\Controllers\Backend\MonitoringController;
 use App\Http\Controllers\Backend\OperatorController;
 use App\Http\Controllers\Backend\PermissionController;
 use App\Http\Controllers\Backend\ProfileController;
+use App\Http\Controllers\Backend\RemovedController;
 use App\Http\Controllers\Backend\RoleController;
 use App\Http\Controllers\Backend\StaffController;
 use App\Http\Controllers\Backend\SuggestionController;
@@ -138,6 +140,15 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
             Route::delete('/{id}', [TripController::class, 'destroy'])->name('destroy');
         });
 
+        // Removed buses and trips (soft-deleted, e.g. by fleet owners) and restoring them
+        Route::prefix('removed')->name('removed.')->group(function () {
+            Route::get('/', [RemovedController::class, 'index'])->name('index');
+            Route::get('/buses', [RemovedController::class, 'buses'])->name('buses');
+            Route::get('/trips', [RemovedController::class, 'trips'])->name('trips');
+            Route::patch('/buses/{id}/restore', [RemovedController::class, 'restoreBus'])->whereNumber('id')->name('restore-bus');
+            Route::patch('/trips/{id}/restore', [RemovedController::class, 'restoreTrip'])->whereNumber('id')->name('restore-trip');
+        });
+
         // Suggestion Routes
         Route::prefix('suggestions')->name('suggestions.')->group(function () {
             Route::get('/', [SuggestionController::class, 'index'])->name('index');
@@ -148,6 +159,17 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
             Route::get('/{id}/phone', [SuggestionController::class, 'phone'])->whereNumber('id')->name('phone');
         });
     }); // role:admin,developer,staff
+
+    // Customers (app users): personal data, so admin + developer only
+    Route::prefix('customers')->name('customers.')->middleware('role:admin,developer')->group(function () {
+        Route::get('/', [CustomerController::class, 'index'])->name('index');
+        Route::get('/datatable', [CustomerController::class, 'datatable'])->name('datatable');
+        Route::get('/{id}', [CustomerController::class, 'show'])->whereNumber('id')->name('show');
+        Route::get('/{id}/phone', [CustomerController::class, 'phone'])->whereNumber('id')->name('phone');
+        Route::patch('/{id}/block', [CustomerController::class, 'block'])->whereNumber('id')->name('block');
+        Route::patch('/{id}/unblock', [CustomerController::class, 'unblock'])->whereNumber('id')->name('unblock');
+        Route::patch('/{id}/clear-lock', [CustomerController::class, 'clearLock'])->whereNumber('id')->name('clear-lock');
+    });
 
     // Activity Log Routes
     Route::prefix('activity-logs')->name('activity-logs.')->middleware('role:admin,developer')->group(function () {
