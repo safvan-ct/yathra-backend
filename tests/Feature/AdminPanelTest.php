@@ -98,3 +98,93 @@ test('login page has no pre-filled credentials', function () {
         ->assertDontSee('dev@1234')
         ->assertDontSee('value="dev@yathra.com"', false);
 });
+
+test('stations load without a search term (panel datatable and public API)', function () {
+    $admin = panelStaff('admin', 'admin@yathra.test');
+
+    $this->actingAs($admin, 'staff')
+        ->getJson(route('backend.stations.datatable', ['draw' => 1, 'start' => 0, 'length' => 10]))
+        ->assertOk()
+        ->assertJsonStructure(['data', 'recordsTotal']);
+
+    $this->getJson('/api/v1/stations')->assertOk()->assertJsonPath('status', true);
+});
+
+function routeStations(): array
+{
+    $state    = \App\Models\State::forceCreate(['name' => 'Kerala', 'code' => 'KL']);
+    $district = \App\Models\District::forceCreate(['state_id' => $state->id, 'name' => 'Ernakulam', 'code' => 'EKM']);
+    $city     = \App\Models\City::forceCreate(['district_id' => $district->id, 'name' => 'Kochi', 'code' => 'KCH']);
+
+    return [
+        \App\Models\Station::forceCreate(['city_id' => $city->id, 'name' => 'Vyttila Hub', 'is_active' => true]),
+        \App\Models\Station::forceCreate(['city_id' => $city->id, 'name' => 'Aluva Stand', 'is_active' => true]),
+    ];
+}
+
+test('route editor is a full page: create, save, edit', function () {
+    $admin = panelStaff('admin', 'admin@yathra.test');
+    [$a, $b] = routeStations();
+
+    $this->actingAs($admin, 'staff')->get(route('backend.transit-routes.create'))
+        ->assertOk()
+        ->assertSee('Add route')
+        ->assertSee('Create route')
+        ->assertSee('y-form-actions', false);
+
+    $payload = [
+        'origin_id' => $a->id, 'destination_id' => $b->id, 'variant' => 'DIRECT', 'distance' => 18.5,
+        'nodes' => [
+            ['station_id' => $a->id, 'stop_sequence' => 1, 'distance_from_origin' => 0, 'is_active' => 1],
+            ['station_id' => $b->id, 'stop_sequence' => 2, 'distance_from_origin' => 18.5, 'is_active' => 1],
+        ],
+    ];
+
+    $this->actingAs($admin, 'staff')->postJson(route('backend.transit-routes.store'), $payload)
+        ->assertOk()
+        ->assertJsonPath('redirect', route('backend.transit-routes.index'));
+
+    $route = \App\Models\TransitRoute::firstOrFail();
+
+    $this->actingAs($admin, 'staff')->get(route('backend.transit-routes.edit', $route->id))
+        ->assertOk()
+        ->assertSee('Edit route: Vyttila Hub → Aluva Stand')
+        ->assertSee('Aluva Stand (Kochi)')
+        ->assertSee('Save changes');
+
+    $this->actingAs($admin, 'staff')->get(route('backend.transit-routes.index'))
+        ->assertSee(route('backend.transit-routes.create'), false);
+
+    $this->actingAs($admin, 'staff')->get('/backend/transit-routes/999999/edit')->assertNotFound();
+});
+
+test('route editor can import stops from another route', function () {
+    $admin = panelStaff('admin', 'admin@yathra.test');
+    [$a, $b] = routeStations();
+
+    $route = app(\App\Services\TransitRouteService::class)->create([
+        'origin_id' => $a->id, 'destination_id' => $b->id, 'variant' => 'DIRECT', 'distance' => 18.5,
+        'nodes' => [
+            ['station_id' => $a->id, 'stop_sequence' => 1, 'distance_from_origin' => 0, 'is_active' => 1],
+            ['station_id' => $b->id, 'stop_sequence' => 2, 'distance_from_origin' => 18.5, 'is_active' => 1],
+        ],
+    ]);
+
+    // search finds it by origin name (and can exclude the route being edited)
+    $this->actingAs($admin, 'staff')->getJson(route('backend.transit-routes.search', ['q' => 'Vytt']))
+        ->assertOk()
+        ->assertJsonPath('0.value', $route->id)
+        ->assertJsonPath('0.label', 'Vyttila Hub → Aluva Stand · DIRECT · 2 stops');
+    $this->actingAs($admin, 'staff')->getJson(route('backend.transit-routes.search', ['q' => 'Vytt', 'exclude' => $route->id]))
+        ->assertOk()->assertJsonCount(0);
+
+    // its stops come back in order with labels and distances
+    $this->actingAs($admin, 'staff')->getJson(route('backend.transit-routes.stops', $route->id))
+        ->assertOk()
+        ->assertJsonPath('stops.0.label', 'Vyttila Hub (Kochi)')
+        ->assertJsonPath('stops.1.station_id', $b->id)
+        ->assertJsonPath('stops.1.distance', 18.5);
+
+    $this->actingAs($admin, 'staff')->get(route('backend.transit-routes.create'))->assertSee('Import stops');
+    $this->actingAs($admin, 'staff')->getJson('/backend/transit-routes/999999/stops')->assertNotFound();
+});

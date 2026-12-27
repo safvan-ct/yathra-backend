@@ -3,20 +3,20 @@
 @endif
 
 <div class="row">
-    <div class="col-md-6 mb-3">
+    <div class="col-12 mb-3">
         <label for="name" class="form-label fw-bold">Full Name</label>
         <input type="text" class="form-control" name="name" id="name" value="{{ $staff ? $staff->name : '' }}"
             placeholder="e.g. John Doe" required>
     </div>
 
-    <div class="col-md-6 mb-3">
+    <div class="col-12 mb-3">
         <label for="email" class="form-label fw-bold">Email Address</label>
         <input type="email" class="form-control" name="email" id="email"
             value="{{ $staff ? $staff->email : '' }}" placeholder="john@yathra.com" required>
         <small class="text-muted">Will be used for login.</small>
     </div>
 
-    <div class="col-md-6 mb-3">
+    <div class="col-12 mb-3">
         <label for="password" class="form-label fw-bold">Password</label>
         <input type="password" class="form-control" name="password" id="password" placeholder="••••••••"
             @if (!$staff) required @endif>
@@ -29,7 +29,7 @@
         </small>
     </div>
 
-    <div class="col-md-6 mb-3">
+    <div class="col-12 mb-3">
         <label for="roles" class="form-label fw-bold">Assigned Roles</label>
         <select class="form-select text-capitalize choices-select" name="roles[]" id="roles" multiple required>
             @foreach ($allRoles as $role)

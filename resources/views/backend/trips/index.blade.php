@@ -42,7 +42,7 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
-            CRUD.setResource('trips');
+            CRUD.setResource('trips', 'xl'); // wide timetable editor
 
             const table = $('#dataTable').DataTable({
                 processing: true,
@@ -104,6 +104,7 @@
             if (busId) url += `?bus_id=${busId}`;
 
             $("#crudBody").load(url);
+            $("#crudModal .modal-dialog").removeClass("modal-sm modal-lg modal-xl").addClass("modal-xl"); // wide timetable editor
             $("#crudModal").modal("show");
 
             $("#crudForm").off("submit").on("submit", function(e) {

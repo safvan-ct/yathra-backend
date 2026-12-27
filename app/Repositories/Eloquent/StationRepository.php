@@ -9,7 +9,8 @@ class StationRepository implements StationRepositoryInterface
     public function paginate(array $filters = [], int $perPage = 15, bool $withInfo = false)
     {
         $query  = Station::query();
-        $search = $filters['search'];
+        // The panel datatable sends no 'search'; only accept a plain string.
+        $search = is_scalar($filters['search'] ?? null) ? trim((string) $filters['search']) : '';
 
         if ($withInfo) {
             $query->with(['city', 'localBody']);

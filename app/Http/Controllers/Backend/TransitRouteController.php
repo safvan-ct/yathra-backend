@@ -37,26 +37,57 @@ class TransitRouteController extends Controller
             ->make(true);
     }
 
-    public function form($id = 0)
+    /** Choices.js search for the "Import stops" picker: [{value, label}]. */
+    public function search(Request $request)
     {
-        $route    = null;
-        $stations = collect();
+        $term = $request->get('q');
+        $term = is_scalar($term) ? trim((string) $term) : '';
 
-        if ($id > 0) {
-            $route = $this->routeService->get($id);
-            if ($route) {
-                $stations->push($route->origin);
-                $stations->push($route->destination);
-                foreach ($route->nodes as $node) {
-                    if ($node->station) {
-                        $stations->push($node->station);
-                    }
-                }
-                $stations = $stations->unique('id');
-            }
-        }
+        $routes = $this->routeService->list(['search' => $term], 30)->getCollection()
+            ->when($request->integer('exclude'), fn ($c, $exclude) => $c->where('id', '!=', $exclude))
+            ->loadCount('nodes');
 
-        return view('backend.routes.form', compact('route', 'id', 'stations'));
+        return response()->json($routes->map(fn ($r) => [
+            'value' => $r->id,
+            'label' => ($r->origin->name ?? '?') . ' → ' . ($r->destination->name ?? '?')
+                . ' · ' . $r->path_signature . ' · ' . $r->nodes_count . ' stops',
+        ])->values());
+    }
+
+    /** Ordered stops of one route, for importing into another. */
+    public function stops(int $id)
+    {
+        $route = $this->routeService->get($id);
+        abort_if(! $route, 404);
+
+        $route->loadMissing('nodes.station.city');
+
+        return response()->json([
+            'stops' => $route->nodes->sortBy('stop_sequence')->values()->map(fn ($n) => [
+                'station_id' => $n->station_id,
+                'label'      => ($n->station->name ?? 'Station #' . $n->station_id)
+                    . ($n->station?->city?->name ? ' (' . $n->station->city->name . ')' : ''),
+                'distance'   => (float) $n->distance_from_origin,
+                'is_active'  => (bool) $n->is_active,
+            ]),
+        ]);
+    }
+
+    /** Full-page editor (was a modal): new route. */
+    public function create()
+    {
+        return view('backend.routes.editor', ['route' => null]);
+    }
+
+    /** Full-page editor: existing route with its stops (station selects preload only the stations in use). */
+    public function edit(int $id)
+    {
+        $route = $this->routeService->get($id);
+        abort_if(! $route, 404);
+
+        $route->loadMissing(['origin.city', 'destination.city', 'nodes.station.city']);
+
+        return view('backend.routes.editor', compact('route'));
     }
 
     public function store(Request $request)
@@ -75,7 +106,9 @@ class TransitRouteController extends Controller
 
         $this->routeService->create($validated);
 
-        return response()->json(['message' => 'Route created successfully']);
+        session()->flash('success', 'Route created');
+
+        return response()->json(['message' => 'Route created', 'redirect' => route('backend.transit-routes.index')]);
     }
 
     public function update(Request $request, $id)
@@ -95,7 +128,9 @@ class TransitRouteController extends Controller
 
         $this->routeService->update($id, $validated);
 
-        return response()->json(['message' => 'Route updated successfully']);
+        session()->flash('success', 'Route updated');
+
+        return response()->json(['message' => 'Route updated', 'redirect' => route('backend.transit-routes.index')]);
     }
 
     public function destroy($id)

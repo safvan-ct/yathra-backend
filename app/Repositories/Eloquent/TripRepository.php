@@ -118,6 +118,7 @@ class TripRepository implements TripRepositoryInterface
                 'b.bus_name',
                 'b.bus_number',
                 'b.bus_color',
+                'ts.days_of_week', // JSON array Sun..Sat
                 'r.distance as total_distance_km',
 
                 // distance between stops
@@ -346,6 +347,7 @@ class TripRepository implements TripRepositoryInterface
                 'b.bus_name',
                 'b.bus_number',
                 'b.bus_color',
+                'ts.days_of_week', // JSON array Sun..Sat
                 'r.distance as total_distance_km',
 
                 // distance between the two stations

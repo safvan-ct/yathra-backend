@@ -3,9 +3,9 @@
 @section('content')
     <x-admin.page-head icon="route" title="Transit routes"
         subtitle="Origin → destination paths with their ordered stops and distances.">
-        <button class="btn btn-primary btn-action-add shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-            <i class="ti ti-plus me-1"></i>Add Route
-        </button>
+        <a href="{{ route('backend.transit-routes.create') }}" class="btn btn-primary btn-action-add shadow-sm rounded-pill px-4">
+            <i class="ti ti-plus me-1"></i>Add route
+        </a>
     </x-admin.page-head>
 
     <div class="row">
@@ -37,7 +37,7 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
-            CRUD.setResource('transit-routes');
+            CRUD.setResource('transit-routes'); // add/edit open the full-page editor
             const table = CRUD.loadDataTable([{
                     data: 'DT_RowIndex',
                     name: 'DT_RowIndex',
@@ -72,7 +72,7 @@
                         `<span class="badge bg-light-info text-info px-3 rounded-pill">${data} stops</span>`
                 },
                 CRUD.columnToggleStatus('is_active'),
-                CRUD.columnActions()
+                CRUD.columnActions("{{ url('backend/transit-routes/:id/edit') }}")
             ]);
 
             // Custom search/filter if needed

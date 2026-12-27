@@ -66,7 +66,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=2" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=5" />
 
     @stack('styles')
 </head>
@@ -253,7 +253,7 @@
 
     {{-- Global CRUD Modal --}}
     <div class="modal fade" id="crudModal">
-        <div class="modal-dialog modal-xl">
+        <div class="modal-dialog"> {{-- size set per page by CRUD.setResource(name, size) --}}
             <div class="modal-content">
 
                 <div class="modal-header">
@@ -293,7 +293,7 @@
 
     <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.js"></script>
     <script src="{{ asset('backend/js/custom.js') }}"></script>
-    <script src="{{ asset('backend/js/crud.js') }}?v=2"></script>
+    <script src="{{ asset('backend/js/crud.js') }}?v=5"></script>
 
     <script>
         window.logoPaths = {
@@ -303,7 +303,7 @@
 
         window.APP_URL = "{{ url('/') }}";
 
-        preset_change('preset-1');
+        // No template colour preset: colours come from public/backend/css/admin.css (yathra-app palette).
     </script>
 
     @stack('scripts')

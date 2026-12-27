@@ -89,7 +89,10 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     Route::prefix('transit-routes')->name('transit-routes.')->group(function () {
         Route::get('/', [TransitRouteController::class, 'index'])->name('index');
         Route::get('/datatable', [TransitRouteController::class, 'datatable'])->name('datatable');
-        Route::get('/form/{id?}', [TransitRouteController::class, 'form'])->name('form');
+        Route::get('/search', [TransitRouteController::class, 'search'])->name('search');
+        Route::get('/create', [TransitRouteController::class, 'create'])->name('create');
+        Route::get('/{id}/stops', [TransitRouteController::class, 'stops'])->whereNumber('id')->name('stops');
+        Route::get('/{id}/edit', [TransitRouteController::class, 'edit'])->whereNumber('id')->name('edit');
         Route::post('/', [TransitRouteController::class, 'store'])->name('store');
         Route::put('/{id}', [TransitRouteController::class, 'update'])->name('update');
         Route::patch('/toggle-status/{id}', [TransitRouteController::class, 'toggleStatus'])->name('toggle-status');

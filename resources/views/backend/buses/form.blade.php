@@ -1,7 +1,7 @@
 <input type="hidden" name="id" value="{{ $id ?? 0 }}">
 
 <div class="row">
-    <div class="col-md-4 mb-3">
+    <div class="col-12 mb-3">
         <label class="form-label">Operator</label>
         <select name="operator_id" id="operatorFormSelect" class="form-select" required>
             @if (isset($bus) && $bus->operator)
@@ -10,7 +10,7 @@
         </select>
     </div>
 
-    <div class="col-md-4 mb-3">
+    <div class="col-12 mb-3">
         <label class="form-label">Bus Name</label>
         <input type="text" name="bus_name" class="form-control" value="{{ $bus->bus_name ?? '' }}" required>
     </div>
@@ -24,7 +24,7 @@
         }, 100);
     </script>
 
-    <div class="col-md-4 mb-3">
+    <div class="col-12 mb-3">
         <label class="form-label">Bus Number</label>
         <input type="text" name="bus_number" class="form-control" value="{{ $bus->bus_number ?? '' }}"
             placeholder="e.g., KL 01 AB 1234" required>
@@ -32,7 +32,7 @@
 </div>
 
 <div class="row">
-    <div class="col-md-4 mb-3">
+    <div class="col-12 mb-3">
         <label class="form-label">Category</label>
         <select name="category" class="form-select">
             <option value="Ordinary" {{ isset($bus) && $bus->category == 'Ordinary' ? 'selected' : '' }}>
@@ -48,7 +48,7 @@
         </select>
     </div>
 
-    <div class="col-md-4 mb-3">
+    <div class="col-12 mb-3">
         <label class="form-label">Color / Theme</label>
         @php $currentColor = $bus->bus_color ?? 'Blue'; @endphp
         <select name="bus_color" class="form-select">
@@ -59,7 +59,7 @@
         </select>
     </div>
 
-    <div class="col-md-4 mb-3">
+    <div class="col-12 mb-3">
         <label class="form-label">Total Seats</label>
         <input type="number" name="total_seats" class="form-control" value="{{ $bus->total_seats ?? 40 }}" required
             min="1">

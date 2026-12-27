@@ -12,7 +12,7 @@
     <link rel="icon" href="{{ asset('img/logo.png') }}" type="image/x-icon" />
     <link rel="stylesheet" href="{{ asset('backend/css/style.css') }}" id="main-style-link" />
     <link rel="stylesheet" href="{{ asset('backend/css/style-preset.css') }}" />
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=2" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=5" />
 </head>
 
 <body>

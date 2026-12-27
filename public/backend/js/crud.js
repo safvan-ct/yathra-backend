@@ -1,8 +1,11 @@
 class CRUD {
     static resource = null;
+    static modalSize = ""; // "" = Bootstrap default (md, 500px); "sm" | "lg" | "xl"
 
-    static setResource(name) {
+    // size: pass "xl" for wide editors (routes, trips); simple forms use the default md modal.
+    static setResource(name, size = "") {
         this.resource = name;
+        this.modalSize = size;
     }
 
     static loadDataTable(columns, tableId = "dataTable", rowColor = false) {
@@ -65,6 +68,9 @@ class CRUD {
             }
         });
 
+        $("#crudModal .modal-dialog")
+            .removeClass("modal-sm modal-lg modal-xl")
+            .addClass(this.modalSize ? `modal-${this.modalSize}` : "");
         $("#crudModal").modal("show");
 
         $("#crudForm")
@@ -197,7 +203,8 @@ class CRUD {
         };
     }
 
-    // reusable action buttons column: labelled icon buttons
+    // reusable action buttons column: labelled icon buttons.
+    // edit: true = open the modal form; a URL string with ":id" = link to a full-page editor; false = no edit button.
     static columnActions(
         edit = true,
         del = true,
@@ -211,9 +218,11 @@ class CRUD {
             render: (data, type, row) => {
                 return `<div class="btn-group">
                     ${
-                        edit
-                            ? `<button type="button" class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(${row.id}, ${attributeId})"><i class="ti ti-edit"></i></button>`
-                            : ""
+                        typeof edit === "string"
+                            ? `<a class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" href="${edit.replace(":id", row.id)}"><i class="ti ti-edit"></i></a>`
+                            : edit
+                              ? `<button type="button" class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(${row.id}, ${attributeId})"><i class="ti ti-edit"></i></button>`
+                              : ""
                     }
                     ${
                         del
@@ -242,7 +251,7 @@ class CRUD {
             if (searchTerm.length >= 2) {
                 clearTimeout(searchTimeout);
                 searchTimeout = setTimeout(() => {
-                    fetch(`${fetchUrl}?q=${encodeURIComponent(searchTerm)}`)
+                    fetch(`${fetchUrl}${fetchUrl.includes("?") ? "&" : "?"}q=${encodeURIComponent(searchTerm)}`)
                         .then((response) => response.json())
                         .then((data) => {
                             choice.clearChoices();

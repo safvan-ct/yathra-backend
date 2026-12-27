@@ -3,27 +3,27 @@
 @endif
 
 <div class="row">
-    <div class="col-md-6 mb-3">
+    <div class="col-12 mb-3">
         <label for="display_name" class="form-label fw-bold">Role Title</label>
         <input type="text" class="form-control" name="display_name" id="display_name"
             value="{{ $role ? $role->display_name : '' }}" placeholder="e.g. Fleet Manager" required>
         <small class="text-muted">Human readable name for the role.</small>
     </div>
 
-    <div class="col-md-6 mb-3">
+    <div class="col-12 mb-3">
         <label for="name" class="form-label fw-bold">Role Key (Slug)</label>
         <input type="text" class="form-control" name="name" id="name" value="{{ $role ? $role->name : '' }}"
             placeholder="e.g. fleet-manager" required>
         <small class="text-muted">System identifier (unique, no spaces).</small>
     </div>
 
-    <div class="col-md-12 mb-4">
+    <div class="col-12 mb-4">
         <label for="description" class="form-label fw-bold">Role Description</label>
         <textarea class="form-control" name="description" id="description" rows="2"
             placeholder="Describe the responsibilities of this role...">{{ $role ? $role->description : '' }}</textarea>
     </div>
 
-    <div class="col-md-12 mb-3">
+    <div class="col-12 mb-3">
         <h6 class="fw-bold border-bottom pb-2 mb-3">
             <i class="ti ti-lock-access me-1 text-primary"></i>Permission Matrix
         </h6>
@@ -43,7 +43,7 @@
                             </div>
                         </div>
 
-                        <div class="row row-cols-1 row-cols-md-3 row-cols-lg-4 g-2">
+                        <div class="row row-cols-1 row-cols-sm-2 g-2">
                             @foreach ($permissions as $perm)
                                 <div class="col">
                                     <div class="form-check custom-matrix-check p-2 rounded-2 transition">

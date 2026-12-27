@@ -109,6 +109,7 @@
                 $('#crudBody').html(
                     '<div class="text-center p-5"><div class="spinner-border text-primary" role="status"></div></div>'
                 );
+                $('#crudModal .modal-dialog').removeClass('modal-sm modal-lg modal-xl').addClass('modal-xl'); // wide before/after table
                 $('#crudModal').modal('show');
                 $('#crudForm button[type="submit"]').hide();
 
