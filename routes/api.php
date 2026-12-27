@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Admin\SuggestionController as AdminSuggestionCon
 use App\Http\Controllers\Api\V1\BusController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\DistrictController;
+use App\Http\Controllers\Api\V1\Fleet;
 use App\Http\Controllers\Api\V1\OperatorController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\RouteNodeController;
@@ -63,6 +64,43 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['auth:sanctum', 'abilities:staff', 'throttle:api-read'])->group(function () {
             Route::post('/logout', [StaffAuthController::class, 'logout']);
             Route::get('/me', [StaffAuthController::class, 'getCurrentStaff']);
+        });
+    });
+
+    // Bus owner app (yathra-fleat). "fleet" = owner linked to an active operator; data is scoped to that operator.
+    Route::prefix('fleet')->group(function () {
+        Route::post('/login', [Fleet\AuthController::class, 'login'])->middleware('throttle:10,1,fleet-login');
+
+        Route::middleware(['auth:sanctum', 'abilities:fleet', 'throttle:api-read'])->group(function () {
+            Route::post('/logout', [Fleet\AuthController::class, 'logout']);
+            Route::get('/me', [Fleet\AuthController::class, 'me']);
+        });
+
+        Route::middleware(['auth:sanctum', 'fleet', 'throttle:api-read'])->group(function () {
+            Route::get('dashboard', [Fleet\DayController::class, 'dashboard']);
+            Route::get('today', [Fleet\DayController::class, 'today']);
+            Route::get('buses', [Fleet\BusController::class, 'index']);
+            Route::get('crew', [Fleet\CrewController::class, 'index']);
+            Route::get('trips', [Fleet\TripController::class, 'index']);
+            Route::get('substitutions', [Fleet\SubstitutionController::class, 'index']);
+        });
+
+        Route::middleware(['auth:sanctum', 'fleet', 'throttle:api-write'])->whereNumber('id')->group(function () {
+            Route::post('buses', [Fleet\BusController::class, 'store']);
+            Route::put('buses/{id}', [Fleet\BusController::class, 'update']);
+            Route::delete('buses/{id}', [Fleet\BusController::class, 'destroy']);
+            Route::put('buses/{id}/crew', [Fleet\BusController::class, 'assignCrew']);
+
+            Route::post('crew', [Fleet\CrewController::class, 'store']);
+            Route::put('crew/{id}', [Fleet\CrewController::class, 'update']);
+            Route::delete('crew/{id}', [Fleet\CrewController::class, 'destroy']);
+
+            Route::post('trips', [Fleet\TripController::class, 'store']);
+            Route::put('trips/{id}', [Fleet\TripController::class, 'update']);
+            Route::delete('trips/{id}', [Fleet\TripController::class, 'destroy']);
+
+            Route::post('substitutions', [Fleet\SubstitutionController::class, 'store']);
+            Route::delete('substitutions/{id}', [Fleet\SubstitutionController::class, 'destroy']);
         });
     });
 

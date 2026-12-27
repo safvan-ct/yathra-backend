@@ -25,7 +25,7 @@ class UserAuthController extends Controller
      */
     public function register(UserRegisterRequest $request): JsonResponse
     {
-        $user = $this->userAuthService->register($request->input('phone'), $request->input('pin'));
+        $user = $this->userAuthService->register($request->input('phone'), $request->input('pin'), $request->input('name'));
 
         return ApiResponse::success(new UserResource($user), 'User registered successfully', 201);
     }

@@ -128,6 +128,8 @@ class TripRepository implements TripRepositoryInterface
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
             ->where('ts.status', 'Active')
+            ->whereNull('ts.deleted_at')
+            ->whereNull('b.deleted_at')
 
             ->select([
                 'ts.id as trip_id',
@@ -357,6 +359,8 @@ class TripRepository implements TripRepositoryInterface
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
             ->where('ts.status', 'Active')
+            ->whereNull('ts.deleted_at')
+            ->whereNull('b.deleted_at')
 
             ->select([
                 'ts.id as trip_id',
@@ -559,6 +563,8 @@ class TripRepository implements TripRepositoryInterface
             ->where(fn($q) => $q->where('rn.station_id', $stationId)
                 ->orWhereIn('rn.station_id', fn($sub) => $sub->select('id')->from('stations')->where('parent_id', $stationId)))
             ->where('ts.status', 'Active')
+            ->whereNull('ts.deleted_at')
+            ->whereNull('b.deleted_at')
             ->where('b.is_active', true)
             ->select([
                 'ts.id as trip_id',

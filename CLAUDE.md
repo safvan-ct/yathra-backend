@@ -51,7 +51,8 @@ routes/api.php  (prefix v1)
 1. Public: `stations.index`, `buses.index/show`, `trips`, `trips/{id}`, `trips/buses` (search), `routes/{route}/nodes`
 2. `user/*`: phone + PIN auth. `staff/*`: email + password auth.
 3. `auth:sanctum`: read endpoints for locations, operators and routes, `trips/active|today|day/{dayIndex}`, suggestions (user's own), rewards, trust
-4. `auth:sanctum` + `role:admin,staff`: all writes (`apiResource ... ->except(['index','show'])`), route nodes, `admin/suggestions/*`
+4. `fleet/*`: bus owner app (see "Bus owner app")
+5. `auth:sanctum` + `role:admin,staff`: all writes (`apiResource ... ->except(['index','show'])`), route nodes, `admin/suggestions/*`
 
 Every group has a named `throttle:` limiter (see Security). `{id}` params use `->whereNumber()` so `trips/active` is not caught by the public `trips/{id}`.
 
@@ -80,6 +81,7 @@ Every group has a named `throttle:` limiter (see Security). `{id}` params use `-
 | Actor | Model / table | Login | Guard |
 |---|---|---|---|
 | Mobile user | `User` / `users` | phone + 4-digit PIN (`pin` has a `hashed` cast) | Sanctum token (`auth:sanctum`) |
+| Bus owner (yathra-fleat) | `User` with `operator_id` | phone + PIN at `fleet/login` | Sanctum token with the `fleet` ability |
 | Staff (API) | `Staff` / `staffs` | email + password | Sanctum token |
 | Staff (panel) | `Staff` | email + password | session guard `staff` (`config/auth.php`) |
 
@@ -98,6 +100,7 @@ Every group has a named `throttle:` limiter (see Security). `{id}` params use `-
 - **Routes**: the `routes` table is used by the **`TransitRoute`** model (origin_id/destination_id → stations, `path_signature` variant, `distance`, unique `(origin, destination, path_signature)`).
   `route_nodes`: `route_id`, `station_id`, `stop_sequence`, `distance_from_origin`, unique `(route_id, stop_sequence)` and `(route_id, station_id)`.
 - **Fleet**: `operators` (type Government/Private/Contract Carriage) → `buses` (`bus_number` + normalised `bus_number_code`, both unique) → `trips` (`bus_id`, `route_id`, `departure_time`, `arrival_time`, `days_of_week` JSON array of 7 flags, status Active/Cancelled/Delayed)
+- **Bus owners** (2026_12_27): `users.operator_id` (not fillable), `crew_members` (`operator_id`, `role` Driver/Conductor/Cleaner, `bus_id`), `trip_substitutions` (`trip_id`, `substitute_bus_id`, `date`, unique `(trip_id, date)`).
 - **Crowdsourcing**: `suggestions` (polymorphic `suggestable_type/id`, `proposed_for`, JSON `proposed_data`, `status` enum class, `type`) → `user_rewards` (`source_id` unique FK to suggestions). Trust lives on `users.trust_score` / `trust_level` (low <50, medium 50–149, high ≥150).
 - **System**: `activity_logs`, `otp_verifications` (+`attempts`), `personal_access_tokens`, monitoring `api_request_logs` / `security_events` / `slow_queries` (no updated_at, 30-day retention), plus the `sessions`, `cache` and `jobs` tables (session, cache and queue all use the **database** driver).
 
@@ -136,11 +139,21 @@ Users can only suggest **new** entries (Bus, Station = "Stop", Route, Trip, Stop
 4. Leaderboards (`rewards/leaderboard`, `trust/leaderboard`): `{ top: [...], me }`, rows `{ rank, name, score, is_me }`, `limit` clamped 1–50, active users only. **Never return phone numbers**; names are shortened ("Asha M.", `LeaderboardResource::displayName`).
 
 ## Security (all settings in `config/security.php` + `config/cors.php`, env names in `.env.example`)
-- **Tokens**: user login → `createToken('user_app', ['user'], +30 days)`; staff API login → `['staff']`, +12 h. Old tokens are revoked **only after** the PIN/password is proven (a wrong guess must never log the real person out). Login checks: exists → not locked (5 fails / 15 min) → password → `is_active`. One generic error for all failures. Panel login (`sessionLogin`) uses the same checks.
+- **Tokens**: user login → `createToken('user_app', ['user'], +30 days)`; owner login → `fleet_app` / `['fleet']`; login and logout touch **only that app's tokens**, PIN reset revokes all; staff API login → `['staff']`, +12 h. Old tokens are revoked **only after** the PIN/password is proven (a wrong guess must never log the real person out). Login checks: exists → not locked (5 fails / 15 min) → password → `is_active`. One generic error for all failures. Panel login (`sessionLogin`) uses the same checks.
 - **Rate limits** (named limiters in `AppServiceProvider::configureRateLimiting`, read config per request): `api-public` 60/min per IP, `api-read` 120/min, `api-write` 30/min, `api-suggestions` 10/hour (per user, else IP), `api-register` 5/min, `panel-login` 5/min per email+IP; plus the literal login/PIN-reset throttles. A new route **must** sit in a throttled group.
 - **CORS**: only `CORS_ALLOWED_ORIGINS`; no credentials (Bearer tokens). **App key**: `RequireAppKey` checks `X-App-Key` against `API_APP_KEYS` only when `API_APP_KEY_REQUIRED=true` (403 otherwise; public in the web app, so a bot filter, not auth).
 - **Headers**: `SecurityHeaders` (nosniff, frame options, referrer, permissions policy, API CSP `default-src 'none'`, `no-store` for token requests, HSTS when `FORCE_HTTPS`).
 - **Data**: OTPs stored as HMAC-SHA256 (`OtpService`, plain code only on `$verification->plainOtp`), 5 wrong guesses destroy it; PIN-reset request answers the same for unknown phones. `ActivityLogService::sanitize()` drops `security.never_log` keys (password, pin, otp, token…) and masks `security.mask_in_logs` (phone) at any depth; actor = panel staff or the Sanctum user. `SecurityEventService::mask()` for any phone/email shown in admin. Suggestions keep only `SuggestionService::ALLOWED_KEYS`, and approvals write explicit columns. Search filters are grouped in `where(fn…)` and must accept only scalars.
+
+## Bus owner app (`/api/v1/fleet/*`, client: `../yathra-fleat`)
+- Code: `Controllers/Api/V1/Fleet`, `Services/Fleet`, `Requests/Fleet`, `Resources/Fleet`. Tests: `tests/Feature/FleetApiTest.php`.
+- **Access**: `login`, `logout` and `me` work for any active user (`me.operator` is null while waiting for approval). Everything else needs the `fleet` middleware (`EnsureFleetOwner`: active user, `fleet` ability, linked to an active operator; otherwise 403).
+- **Scoping**: always query by the owner's `operator_id`, never take it from the request. Another operator's record answers 404.
+- **Linking**: admin panel → Operators → edit → "Owner login phone" (`OperatorService::setOwner`). Sign-up does not verify phones, so call the owner first. Government operators and the shared "Private" operator are refused; give each owner their own operator and move their buses to it. Unlinking revokes their fleet tokens.
+- **Substitution**: one trip on one date, trip itself unchanged. Public search still shows the usual bus.
+- **Removing a bus** also removes its trips and frees its crew; adding the same number again restores it for the same operator.
+- Public searches in `TripRepository` use raw joins: keep `whereNull('ts.deleted_at')` and `whereNull('b.deleted_at')`, or removed trips stay visible to passengers.
+- Running days are filtered in PHP (`JSON_EXTRACT` does not run in the SQLite tests).
 
 ## System Health dashboard (`/backend/monitoring`, `role:admin,developer`; sidebar link shown only to those roles)
 - `RecordRequestMetrics` (global, `terminate()` = after the response is sent) writes one `api_request_logs` row per API call: **route pattern only** (`api/v1/buses/{bus}`), status, ms, query count/ms, actor, IP. `DB::listen` → `RequestMetrics` singleton; queries ≥ `MONITORING_SLOW_QUERY_MS` go to `slow_queries` (SQL with `?`, never bindings). Monitoring errors are logged, never thrown.

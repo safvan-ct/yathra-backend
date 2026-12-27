@@ -25,6 +25,12 @@ class User extends Authenticatable
         ];
     }
 
+    /** The operator this user owns (bus owner app). Set only from the admin panel, so not fillable. */
+    public function operator(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Operator::class);
+    }
+
     public function suggestions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Suggestion::class);

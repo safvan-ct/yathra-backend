@@ -32,6 +32,11 @@ class Bus extends Model
         return $this->belongsTo(Operator::class);
     }
 
+    public function crew()
+    {
+        return $this->hasMany(CrewMember::class);
+    }
+
     public function trips()
     {
         return $this->hasMany(Trip::class);

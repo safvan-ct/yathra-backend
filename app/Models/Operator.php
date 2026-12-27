@@ -26,6 +26,12 @@ class Operator extends Model
         'is_active' => 'boolean',
     ];
 
+    /** The bus owner's login account. */
+    public function owner()
+    {
+        return $this->hasOne(User::class);
+    }
+
     public function buses()
     {
         return $this->hasMany(Bus::class);

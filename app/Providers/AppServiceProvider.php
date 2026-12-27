@@ -3,6 +3,7 @@ namespace App\Providers;
 
 use App\Models\Bus;
 use App\Models\City;
+use App\Models\CrewMember;
 use App\Models\District;
 use App\Models\Operator;
 use App\Models\Permission;
@@ -12,10 +13,12 @@ use App\Models\State;
 use App\Models\Station;
 use App\Models\TransitRoute;
 use App\Models\Trip;
+use App\Models\TripSubstitution;
 use App\Models\User;
 use App\Observers\ActivityLogObserver;
 use App\Repositories\Eloquent\BusRepository;
 use App\Repositories\Eloquent\CityRepository;
+use App\Repositories\Eloquent\CrewMemberRepository;
 use App\Repositories\Eloquent\DistrictRepository;
 use App\Repositories\Eloquent\OperatorRepository;
 use App\Repositories\Eloquent\PermissionRepository;
@@ -28,9 +31,11 @@ use App\Repositories\Eloquent\StationRepository;
 use App\Repositories\Eloquent\SuggestionRepository;
 use App\Repositories\Eloquent\TransitRouteRepository;
 use App\Repositories\Eloquent\TripRepository;
+use App\Repositories\Eloquent\TripSubstitutionRepository;
 use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Interfaces\BusRepositoryInterface;
 use App\Repositories\Interfaces\CityRepositoryInterface;
+use App\Repositories\Interfaces\CrewMemberRepositoryInterface;
 use App\Repositories\Interfaces\DistrictRepositoryInterface;
 use App\Repositories\Interfaces\OperatorRepositoryInterface;
 use App\Repositories\Interfaces\PermissionRepositoryInterface;
@@ -43,6 +48,7 @@ use App\Repositories\Interfaces\StationRepositoryInterface;
 use App\Repositories\Interfaces\SuggestionRepositoryInterface;
 use App\Repositories\Interfaces\TransitRouteRepositoryInterface;
 use App\Repositories\Interfaces\TripRepositoryInterface;
+use App\Repositories\Interfaces\TripSubstitutionRepositoryInterface;
 use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Support\Monitoring\RequestMetrics;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -81,6 +87,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(RewardRepositoryInterface::class, RewardRepository::class);
         $this->app->bind(PermissionRepositoryInterface::class, PermissionRepository::class);
         $this->app->bind(RoleRepositoryInterface::class, RoleRepository::class);
+        $this->app->bind(CrewMemberRepositoryInterface::class, CrewMemberRepository::class);
+        $this->app->bind(TripSubstitutionRepositoryInterface::class, TripSubstitutionRepository::class);
     }
 
     /**
@@ -103,6 +111,8 @@ class AppServiceProvider extends ServiceProvider
             Operator::class,
             TransitRoute::class,
             Trip::class,
+            CrewMember::class,
+            TripSubstitution::class,
         ];
 
         foreach ($models as $model) {

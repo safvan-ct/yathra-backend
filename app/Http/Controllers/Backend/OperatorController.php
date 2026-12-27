@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Backend;
 use App\Http\Controllers\Controller;
 use App\Services\OperatorService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class OperatorController extends Controller
@@ -75,9 +77,15 @@ class OperatorController extends Controller
             'address'   => 'nullable|string',
             'is_public' => 'boolean',
             'is_active' => 'boolean',
+            'owner_phone' => 'nullable|string|max:20',
         ]);
 
-        $this->operatorService->create($validated);
+        DB::transaction(function () use ($validated) {
+            $operator = $this->operatorService->create(Arr::except($validated, 'owner_phone'));
+            if (! empty($validated['owner_phone'])) {
+                $this->operatorService->setOwner($operator, $validated['owner_phone']);
+            }
+        });
 
         return response()->json(['message' => 'Operator created successfully']);
     }
@@ -92,9 +100,16 @@ class OperatorController extends Controller
             'address'   => 'nullable|string',
             'is_public' => 'boolean',
             'is_active' => 'boolean',
+            'owner_phone' => 'nullable|string|max:20',
         ]);
 
-        $this->operatorService->update($id, $validated);
+        DB::transaction(function () use ($id, $validated) {
+            $operator = $this->operatorService->update($id, Arr::except($validated, 'owner_phone'));
+            // Only when the form sent the field, so other callers never unlink the owner.
+            if ($operator && array_key_exists('owner_phone', $validated)) {
+                $this->operatorService->setOwner($operator, $validated['owner_phone']);
+            }
+        });
 
         return response()->json(['message' => 'Operator updated successfully']);
     }

@@ -19,6 +19,7 @@ class UserRegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'name'        => ['nullable', 'string', 'max:100', 'not_regex:/[<>]/'],
             'phone'       => 'required|string|unique:users,phone|regex:/^[0-9]{10,15}$/',
             'pin'         => 'required|string|min:4|max:8|regex:/^\d+$/',
             'confirm_pin' => 'required|string|same:pin',

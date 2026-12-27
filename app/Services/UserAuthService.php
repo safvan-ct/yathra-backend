@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Hash;
 
 class UserAuthService
 {
+    /** Token name => ability. Each app has its own session, so signing in to one keeps the other signed in. */
+    public const USER_APP  = ['name' => 'user_app', 'ability' => 'user'];
+    public const FLEET_APP = ['name' => 'fleet_app', 'ability' => 'fleet'];
+
     public function __construct(
         protected UserRepositoryInterface $userRepository,
         protected SecurityEventService $events
@@ -15,15 +19,15 @@ class UserAuthService
     /**
      * Register a new user.
      */
-    public function register(string $phone, string $pin): User
+    public function register(string $phone, string $pin, ?string $name = null): User
     {
-        return $this->userRepository->create(['phone' => $phone, 'pin' => Hash::make($pin)]);
+        return $this->userRepository->create(['name' => $name, 'phone' => $phone, 'pin' => Hash::make($pin)]);
     }
 
     /**
      * Login a user.
      */
-    public function login(string $phone, string $pin): ?string
+    public function login(string $phone, string $pin, array $app = self::USER_APP): ?string
     {
         $user = $this->userRepository->findByPhone($phone);
 
@@ -51,22 +55,22 @@ class UserAuthService
 
         $this->userRepository->update($user->id, ['login_attempts' => 0]);
 
-        // One active session per user: old tokens are revoked only after the PIN is proven correct.
-        $user->tokens()->delete();
+        // One active session per user and app: old tokens are revoked only after the PIN is proven correct.
+        $user->tokens()->where('name', $app['name'])->delete();
 
         return $user->createToken(
-            'user_app',
-            ['user'],
+            $app['name'],
+            [$app['ability']],
             now()->addMinutes(config('security.tokens.user_minutes'))
         )->plainTextToken;
     }
 
     /**
-     * Logout a user by revoking all tokens.
+     * Logout a user from one app by revoking its tokens.
      */
-    public function logout(User $user): bool
+    public function logout(User $user, array $app = self::USER_APP): bool
     {
-        $user->tokens()->delete();
+        $user->tokens()->where('name', $app['name'])->delete();
         return true;
     }
 

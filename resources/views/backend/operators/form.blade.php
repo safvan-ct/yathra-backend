@@ -31,6 +31,18 @@
     </div>
 
     <div class="col-12 mb-3">
+        <label class="form-label" for="owner_phone">Owner login phone (Yathra Fleet)</label>
+        <input type="tel" name="owner_phone" id="owner_phone" class="form-control" maxlength="20"
+            value="{{ $operator?->owner?->phone }}">
+        @if ($operator?->owner)
+            <div class="form-text">Linked to <strong>{{ $operator->owner->name ?: 'no name' }}</strong>, signed up
+                {{ $operator->owner->created_at?->format('j M Y') }}. Clear the number to unlink.</div>
+        @endif
+        <div class="form-text">Sign-up does not verify numbers. Call the owner on this number and confirm they
+            created the account, because it can edit every bus of this operator.</div>
+    </div>
+
+    <div class="col-12 mb-3">
         <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="is_public" value="1" id="is_public"
                 {{ isset($operator) && $operator->is_public ? 'checked' : '' }}>
