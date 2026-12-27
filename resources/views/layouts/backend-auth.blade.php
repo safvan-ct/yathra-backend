@@ -9,7 +9,13 @@
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <link rel="icon" href="{{ asset('img/logo.png') }}" type="image/x-icon" />
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="48x48">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicon-32x32.png') }}?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicon-16x16.png') }}?v=2">
+    <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}?v=2">
+    <link rel="manifest" href="{{ asset('img/site.webmanifest') }}?v=2">
+    <meta name="theme-color" content="#0d6efd">
     <link rel="stylesheet" href="{{ asset('backend/css/style.css') }}" id="main-style-link" />
     <link rel="stylesheet" href="{{ asset('backend/css/style-preset.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=6" />
@@ -31,7 +37,7 @@
                             {{-- <div class="fw-bold fs-2">
                                 <span class="text-success">AL</span>-<span class="text-danger">AQSA</span>
                             </div> --}}
-                            <img src="{{ asset('img/logo.png') }}" alt="{{ config('app.name') }}" class="img-fluid brand-logo" style="height: 75px" />
+                            <img src="{{ asset('img/logo.png') }}" alt="{{ config('app.name') }}" class="img-fluid brand-logo" width="190" height="56" style="height: 56px; width: auto" />
                         </a>
 
                         @yield('content')

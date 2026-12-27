@@ -8,7 +8,13 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <link rel="shortcut icon" href="{{ asset('img/favicon.ico') }}" type="image/x-icon">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="48x48">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicon-32x32.png') }}?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicon-16x16.png') }}?v=2">
+    <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}?v=2">
+    <link rel="manifest" href="{{ asset('img/site.webmanifest') }}?v=2">
+    <meta name="theme-color" content="#0d6efd">
     <link rel="stylesheet" href="{{ asset('backend/fonts/phosphor/duotone/style.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/tabler-icons.min.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/feather.css') }}" />
