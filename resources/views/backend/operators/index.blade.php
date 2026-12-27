@@ -1,18 +1,14 @@
 @extends('layouts.backend')
 
 @section('content')
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
-            <h5 class="mb-0 text-primary fw-bold">
-                <i class="ti ti-train me-2"></i>Operators Hub
-            </h5>
-            <div class="d-flex gap-2">
-                <button class="btn btn-primary shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-                    <i class="ti ti-plus me-1"></i> Add Operator
-                </button>
-            </div>
-        </div>
+    <x-admin.page-head icon="building-community" title="Operators"
+        subtitle="Companies and agencies that run buses.">
+        <button class="btn btn-primary shadow-sm rounded-pill px-4" onclick="CRUD.open()">
+            <i class="ti ti-plus me-1"></i> Add Operator
+        </button>
+    </x-admin.page-head>
 
+    <div class="card border-0 shadow-sm">
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-hover" id="dataTable">

@@ -52,9 +52,9 @@
         .sh-badge.critical { background: rgba(220, 60, 61, .12); }
         .sh-badge.critical i { color: var(--status-critical); }
 
-        .sh-banner { border-left: 6px solid var(--status-good); }
-        .sh-banner.warning { border-left-color: var(--status-warning); }
-        .sh-banner.critical { border-left-color: var(--status-critical); }
+        .sh-banner { border-left: 6px solid var(--status-good) !important; }
+        .sh-banner.warning { border-left-color: var(--status-warning) !important; }
+        .sh-banner.critical { border-left-color: var(--status-critical) !important; }
         .sh-banner .sh-banner-icon { font-size: 2.4rem; color: var(--status-good); }
         .sh-banner.warning .sh-banner-icon { color: #b07a00; }
         .sh-banner.critical .sh-banner-icon { color: var(--status-critical); }
@@ -78,25 +78,18 @@
     <div class="sh-root">
 
         {{-- Header + range filter (one row, above everything) --}}
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-            <div>
-                <h4 class="mb-0 fw-bold"><i class="ti ti-activity-heartbeat me-2 text-primary"></i>System Health</h4>
-                <div class="sh-help">
-                    How the API and app are doing. {{ $report['range_label'] }} · updated
-                    {{ $report['generated']->format('d M, H:i') }} (numbers refresh every minute)
-                </div>
+        <x-admin.page-head icon="activity" title="System Health"
+            subtitle="How the API and app are doing · {{ $report['range_label'] }} · updated {{ $report['generated']->format('d M, H:i') }} (refreshes every minute)">
+            <div class="btn-group" role="group" aria-label="Time range">
+                @foreach ($ranges as $key => $meta)
+                    <a href="{{ route('backend.monitoring.index', ['range' => $key]) }}"
+                        class="btn btn-sm {{ $report['range'] === $key ? 'btn-primary' : 'btn-outline-primary' }}"
+                        @if ($report['range'] === $key) aria-current="true" @endif>{{ $meta[0] }}</a>
+                @endforeach
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <div class="btn-group" role="group" aria-label="Time range">
-                    @foreach ($ranges as $key => $meta)
-                        <a href="{{ route('backend.monitoring.index', ['range' => $key]) }}"
-                            class="btn btn-sm {{ $report['range'] === $key ? 'btn-primary' : 'btn-outline-primary' }}">{{ $meta[0] }}</a>
-                    @endforeach
-                </div>
-                <a href="{{ route('backend.monitoring.index', ['range' => $report['range']]) }}"
-                    class="btn btn-sm btn-light" title="Refresh"><i class="ti ti-refresh"></i></a>
-            </div>
-        </div>
+            <a href="{{ route('backend.monitoring.index', ['range' => $report['range']]) }}"
+                class="btn btn-sm btn-light" title="Refresh" aria-label="Refresh"><i class="ti ti-refresh"></i></a>
+        </x-admin.page-head>
 
         {{-- Overall verdict --}}
         <div class="card border-0 shadow-sm mb-3 sh-banner {{ $v['overall'] }}">
@@ -191,7 +184,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-0 pb-0">
                 <ul class="nav nav-tabs card-header-tabs" role="tablist">
-                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-api" type="button"><i class="ti ti-api me-1"></i>API performance</button></li>
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-api" type="button"><i class="ti ti-plug me-1"></i>API performance</button></li>
                     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-security" type="button"><i class="ti ti-lock me-1"></i>Security</button></li>
                     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-db" type="button"><i class="ti ti-database me-1"></i>Database</button></li>
                     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-usage" type="button"><i class="ti ti-users me-1"></i>App usage</button></li>

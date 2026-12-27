@@ -1,14 +1,13 @@
 @extends('layouts.backend')
 
 @section('content')
+    <x-admin.page-head icon="file-import" :title="'Import preview · ' . $type"
+        subtitle="Check the rows below before saving them.">
+    </x-admin.page-head>
+
     <div class="row">
         <div class="col-sm-12">
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 py-3">
-                    <h5 class="mb-0 text-primary fw-bold">
-                        <i class="ti ti-file-import me-2"></i>Import {{ $type }} Preview
-                    </h5>
-                </div>
                 <div class="card-body">
                     <div class="alert alert-info shadow-sm border-0">
                         <div class="d-flex align-items-center">

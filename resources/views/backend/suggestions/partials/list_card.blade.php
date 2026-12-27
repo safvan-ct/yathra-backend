@@ -53,7 +53,7 @@
     <div class="text-center py-5">
         <div class="icon-shape bg-soft-light text-muted rounded-circle p-4 mb-2 mx-auto"
             style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center;">
-            <i class="ti ti-inbox-off fs-2"></i>
+            <i class="ti ti-inbox fs-2"></i>
         </div>
         <h6 class="fw-bold text-dark small">Queue Empty</h6>
         <p class="text-muted smaller px-5 mb-0">All caught up! No items to review.</p>

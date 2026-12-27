@@ -341,7 +341,7 @@
                                     <div class="col-md-5">
                                         <div class="d-flex align-items-center">
                                             <div class="icon-shape bg-light text-primary rounded p-2 me-3">
-                                                <i class="ti ti-clock-play fs-5"></i>
+                                                <i class="ti ti-clock fs-5"></i>
                                             </div>
                                             <div>
                                                 <small
@@ -437,7 +437,7 @@
                                             class="d-flex align-items-center mb-3 justify-content-center justify-content-md-start">
                                             <div
                                                 class="icon-shape bg-primary text-white rounded-circle p-2 me-3 shadow">
-                                                <i class="ti ti-map-pin-plus fs-4"></i>
+                                                <i class="ti ti-map-pin fs-4"></i>
                                             </div>
                                             <div>
                                                 <small class="text-primary d-block fw-bold smaller text-uppercase"
@@ -515,7 +515,7 @@
                         <div class="p-3 bg-soft-danger bg-opacity-10 border border-danger-subtle rounded-3 shadow-sm">
                             <h6
                                 class="text-uppercase text-danger fw-bold mb-3 small tracking-wide d-flex align-items-center">
-                                <i class="ti ti-alert-triangle-filled me-2 fs-5"></i>
+                                <i class="ti ti-alert-triangle me-2 fs-5"></i>
                                 {{ $title ?? 'Potential Duplicates Found' }}
                             </h6>
 
@@ -547,7 +547,7 @@
                     <div class="col-12 mt-2">
                         <div class="p-3 bg-soft-warning bg-opacity-10 border border-warning-subtle rounded-3">
                             <h6 class="fw-bold text-warning mb-2 d-flex align-items-center small">
-                                <i class="ti ti-message-2-share me-2 fs-5"></i>
+                                <i class="ti ti-message-2 me-2 fs-5"></i>
                                 MODERATOR NOTE
                             </h6>
                             <p class="mb-1 text-dark fw-medium small">{{ $suggestion->review_note }}</p>

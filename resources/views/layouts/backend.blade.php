@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <title>{{ config('app.name') }}</title>
+    <title>@hasSection('title')@yield('title') · @endif{{ config('app.name') }} Admin</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, minimal-ui" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -67,6 +67,9 @@
         }
     </style>
 
+    {{-- Yathra admin theme: must stay after every other stylesheet --}}
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=1" />
+
     @stack('styles')
 </head>
 
@@ -77,115 +80,108 @@
         </div>
     </div>
 
-    <nav class="pc-sidebar">
+    @php
+        // Sidebar defined once: drives active states, open submenus and the header breadcrumb.
+        // Icons must exist in Tabler 1.41 (public/backend/fonts/tabler-icons.min.css).
+        $staffUser  = auth('staff')->user();
+        $canMonitor = $staffUser?->roles->whereIn('name', ['admin', 'developer'])->isNotEmpty();
+        $current    = Route::currentRouteName();
+        $is         = fn ($patterns) => collect((array) $patterns)->contains(fn ($p) => Str::is($p, $current));
+
+        $nav = [
+            ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'backend.dashboard', 'match' => 'backend.dashboard'],
+
+            ['caption' => 'Transit data'],
+            ['label' => 'Locations', 'icon' => 'map-pin', 'children' => [
+                ['label' => 'States', 'route' => 'backend.states.index', 'match' => 'backend.states.*'],
+                ['label' => 'Districts', 'route' => 'backend.districts.index', 'match' => 'backend.districts.*'],
+                ['label' => 'Cities', 'route' => 'backend.cities.index', 'match' => 'backend.cities.*'],
+                ['label' => 'Stations', 'route' => 'backend.stations.index', 'match' => 'backend.stations.*'],
+            ]],
+            ['label' => 'Transit Routes', 'icon' => 'route', 'route' => 'backend.transit-routes.index', 'match' => 'backend.transit-routes.*'],
+            ['label' => 'Fleet', 'icon' => 'bus', 'children' => [
+                ['label' => 'Operators', 'route' => 'backend.operators.index', 'match' => 'backend.operators.*'],
+                ['label' => 'Buses & Trips', 'route' => 'backend.buses.index', 'match' => ['backend.buses.*', 'backend.trips.*']],
+            ]],
+
+            ['caption' => 'Community'],
+            ['label' => 'Suggestion Hub', 'icon' => 'message-2', 'route' => 'backend.suggestions.index', 'match' => 'backend.suggestions.*',
+                'badge' => $pendingSuggestions ?? 0, 'badge_title' => 'Suggestions waiting for review'],
+
+            ['caption' => 'Administration'],
+            ['label' => 'Staff & Access', 'icon' => 'users', 'children' => [
+                ['label' => 'Staff', 'route' => 'backend.staffs.index', 'match' => 'backend.staffs.*'],
+                ['label' => 'Roles', 'route' => 'backend.roles.index', 'match' => 'backend.roles.*'],
+                ['label' => 'Permissions', 'route' => 'backend.permissions.index', 'match' => 'backend.permissions.*'],
+            ]],
+            ['label' => 'Activity Logs', 'icon' => 'history', 'route' => 'backend.activity-logs.index', 'match' => 'backend.activity-logs.*'],
+            ['label' => 'System Health', 'icon' => 'activity', 'route' => 'backend.monitoring.index', 'match' => 'backend.monitoring.*', 'visible' => $canMonitor],
+        ];
+
+        // Breadcrumb: section caption + page label of the active item.
+        $crumbSection = 'Overview';
+        $crumbTitle   = 'Dashboard';
+        $section      = 'Overview';
+        foreach ($nav as $item) {
+            if (isset($item['caption'])) { $section = $item['caption']; continue; }
+            foreach ($item['children'] ?? [$item] as $leaf) {
+                if (isset($leaf['match']) && $is($leaf['match'])) {
+                    $crumbSection = isset($item['children']) ? $section . ' · ' . $item['label'] : $section;
+                    $crumbTitle   = $leaf['label'];
+                }
+            }
+        }
+        if ($current === 'backend.profile.edit') { $crumbSection = 'Account'; $crumbTitle = 'Account settings'; }
+
+        $initials = collect(explode(' ', trim($staffUser?->name ?? '?')))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('');
+        $roleText = $staffUser?->roles->map(fn ($r) => $r->display_name ?: $r->name)->join(', ') ?: 'No role assigned';
+    @endphp
+
+    <nav class="pc-sidebar" aria-label="Main navigation">
         <div class="navbar-wrapper">
-            <div class="m-header d-flex justify-content-center">
-                <a href="{{ route('backend.dashboard') }}" class="b-brand text-primary">
-                    <div class="fw-bold fs-2">
-                        <span class="text-success">{{ config('app.name') }}</span>
-                    </div>
+            <div class="m-header d-flex align-items-center px-4">
+                <a href="{{ route('backend.dashboard') }}" class="y-brand">
+                    <span class="y-brand-mark" aria-hidden="true"><i class="ti ti-bus"></i></span>
+                    <span class="y-brand-name">{{ config('app.name') }}</span>
+                    <span class="y-brand-tag">Admin</span>
                 </a>
             </div>
 
             <div class="navbar-content">
                 <ul class="pc-navbar">
-                    <li class="pc-item">
-                        <a href="{{ route('backend.dashboard') }}" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-dashboard"></i></span>
-                            <span class="pc-mtext">Dashboard</span>
-                        </a>
-                    </li>
-
-                    <li class="pc-item pc-hasmenu">
-                        <a href="javascript:void(0)" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-package"></i></span>
-                            <span class="pc-mtext">Staffs</span>
-                            <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-                        </a>
-                        <ul class="pc-submenu">
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.permissions.index') }}">Permissions</a>
+                    @foreach ($nav as $item)
+                        @if (isset($item['caption']))
+                            <li class="pc-item pc-caption"><label>{{ $item['caption'] }}</label></li>
+                        @elseif (($item['visible'] ?? true) && isset($item['children']))
+                            @php $open = collect($item['children'])->contains(fn ($c) => $is($c['match'])); @endphp
+                            <li class="pc-item pc-hasmenu {{ $open ? 'active pc-trigger' : '' }}">
+                                <a href="javascript:void(0)" class="pc-link" aria-expanded="{{ $open ? 'true' : 'false' }}">
+                                    <span class="pc-micon"><i class="ti ti-{{ $item['icon'] }}"></i></span>
+                                    <span class="pc-mtext">{{ $item['label'] }}</span>
+                                    <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+                                </a>
+                                <ul class="pc-submenu" @if ($open) style="display:block" @endif>
+                                    @foreach ($item['children'] as $child)
+                                        <li class="pc-item {{ $is($child['match']) ? 'active' : '' }}">
+                                            <a class="pc-link" href="{{ route($child['route']) }}"
+                                                @if ($is($child['match'])) aria-current="page" @endif>{{ $child['label'] }}</a>
+                                        </li>
+                                    @endforeach
+                                </ul>
                             </li>
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.roles.index') }}">Roles</a>
+                        @elseif ($item['visible'] ?? true)
+                            <li class="pc-item {{ $is($item['match']) ? 'active' : '' }}">
+                                <a href="{{ route($item['route']) }}" class="pc-link"
+                                    @if ($is($item['match'])) aria-current="page" @endif>
+                                    <span class="pc-micon"><i class="ti ti-{{ $item['icon'] }}"></i></span>
+                                    <span class="pc-mtext">{{ $item['label'] }}</span>
+                                    @if (! empty($item['badge']))
+                                        <span class="pc-badge" title="{{ $item['badge_title'] ?? '' }}">{{ $item['badge'] > 99 ? '99+' : $item['badge'] }}</span>
+                                    @endif
+                                </a>
                             </li>
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.staffs.index') }}">Staffs</a>
-                            </li>
-                        </ul>
-                    </li>
-
-                    <li class="pc-item pc-hasmenu">
-                        <a href="javascript:void(0)" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-map-pin"></i></span>
-                            <span class="pc-mtext">Locations</span>
-                            <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-                        </a>
-                        <ul class="pc-submenu">
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.states.index') }}">States</a>
-                            </li>
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.districts.index') }}">Districts</a>
-                            </li>
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.cities.index') }}">Cities</a>
-                            </li>
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.stations.index') }}">Stations</a>
-                            </li>
-                        </ul>
-                    </li>
-
-                    <li class="pc-item">
-                        <a href="{{ route('backend.transit-routes.index') }}" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-route"></i></span>
-                            <span class="pc-mtext">Transit Routes</span>
-                        </a>
-                    </li>
-
-                    <li
-                        class="pc-item pc-hasmenu {{ Str::is('backend.trips.*', Route::currentRouteName()) ? 'active pc-trigger' : '' }}">
-                        <a href="javascript:void(0)" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-bus"></i></span>
-                            <span class="pc-mtext">Fleet Management</span>
-                            <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-                        </a>
-                        <ul class="pc-submenu">
-                            <li class="pc-item">
-                                <a class="pc-link" href="{{ route('backend.operators.index') }}">Operators Hub</a>
-                            </li>
-                            <li
-                                class="pc-item {{ Str::is('backend.trips.*', Route::currentRouteName()) ? 'active' : '' }}">
-                                <a class="pc-link" href="{{ route('backend.buses.index') }}">Buses & Trips</a>
-                            </li>
-                        </ul>
-                    </li>
-
-                    <li class="pc-item">
-                        <a href="{{ route('backend.suggestions.index') }}" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-inbox"></i></span>
-                            <span class="pc-mtext">Suggestion Hub</span>
-                        </a>
-                    </li>
-
-                    <li
-                        class="pc-item {{ Str::is('backend.activity-logs.*', Route::currentRouteName()) ? 'active' : '' }}">
-                        <a href="{{ route('backend.activity-logs.index') }}" class="pc-link">
-                            <span class="pc-micon"><i class="ti ti-history"></i></span>
-                            <span class="pc-mtext">Activity Logs</span>
-                        </a>
-                    </li>
-
-                    @if (auth('staff')->user()?->roles->whereIn('name', ['admin', 'developer'])->isNotEmpty())
-                        <li
-                            class="pc-item {{ Str::is('backend.monitoring.*', Route::currentRouteName()) ? 'active' : '' }}">
-                            <a href="{{ route('backend.monitoring.index') }}" class="pc-link">
-                                <span class="pc-micon"><i class="ti ti-activity-heartbeat"></i></span>
-                                <span class="pc-mtext">System Health</span>
-                            </a>
-                        </li>
-                    @endif
+                        @endif
+                    @endforeach
                 </ul>
             </div>
         </div>
@@ -193,82 +189,53 @@
 
     <header class="pc-header">
         <div class="header-wrapper">
-            <div class="me-auto pc-mob-drp">
-                <ul class="list-unstyled">
+            <div class="me-auto pc-mob-drp d-flex align-items-center gap-2">
+                <ul class="list-unstyled mb-0 d-flex align-items-center">
                     <li class="pc-h-item header-mobile-collapse">
-                        <a href="#" class="pc-head-link head-link-secondary ms-0" id="sidebar-hide">
+                        <a href="#" class="pc-head-link head-link-secondary ms-0" id="sidebar-hide" aria-label="Toggle sidebar">
                             <i class="ti ti-menu-2"></i>
                         </a>
                     </li>
                     <li class="pc-h-item pc-sidebar-popup">
-                        <a href="#" class="pc-head-link head-link-secondary ms-0" id="mobile-collapse">
+                        <a href="#" class="pc-head-link head-link-secondary ms-0" id="mobile-collapse" aria-label="Open menu">
                             <i class="ti ti-menu-2"></i>
                         </a>
                     </li>
-                    <li class="dropdown pc-h-item d-inline-flex d-md-none">
-                        <a class="pc-head-link head-link-secondary dropdown-toggle arrow-none m-0"
-                            data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="false"
-                            aria-expanded="false">
-                            <i class="ti ti-search"></i>
-                        </a>
-                        <div class="dropdown-menu pc-h-dropdown drp-search">
-                            <form class="px-3">
-                                <div class="mb-0 d-flex align-items-center">
-                                    <i data-feather="search"></i>
-                                    <input type="search" class="form-control border-0 shadow-none"
-                                        placeholder="Search here. . ." />
-                                </div>
-                            </form>
-                        </div>
-                    </li>
-                    <li class="pc-h-item d-none d-md-inline-flex">
-                        <form class="header-search">
-                            <i data-feather="search" class="icon-search"></i>
-                            <input type="search" class="form-control" placeholder="Search here. . ." />
-                            <button class="btn btn-light-secondary btn-search">
-                                <i class="ti ti-adjustments-horizontal"></i>
-                            </button>
-                        </form>
-                    </li>
                 </ul>
+                <div class="y-crumbs ms-1">
+                    <span class="y-crumbs-section">@yield('crumb_section', $crumbSection)</span>
+                    <span class="y-crumbs-title">@yield('title', $crumbTitle)</span>
+                </div>
             </div>
 
             <div class="ms-auto">
-                <ul class="list-unstyled">
+                <ul class="list-unstyled mb-0">
                     <li class="dropdown pc-h-item header-user-profile">
-                        <a class="pc-head-link head-link-primary dropdown-toggle arrow-none me-0"
-                            data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="false"
-                            aria-expanded="false">
-                            <img src="{{ asset('img/user.png') }}" alt="user-image" class="user-avtar" />
-                            <span><i class="ti ti-settings"></i></span>
+                        <a class="y-user-btn dropdown-toggle arrow-none" data-bs-toggle="dropdown" href="#" role="button"
+                            aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+                            <span class="y-avatar" aria-hidden="true">{{ $initials }}</span>
+                            <span class="y-user-meta">
+                                <strong>{{ $staffUser?->name }}</strong>
+                                <small>{{ $roleText }}</small>
+                            </span>
+                            <i class="ti ti-chevron-down y-muted"></i>
                         </a>
 
-                        <div class="dropdown-menu dropdown-user-profile dropdown-menu-end pc-h-dropdown">
-                            <div class="dropdown-header">
-                                <h4>Hi, <span class="small text-muted">{{ Auth::user()->name }}</span></h4>
-                                <p class="text-muted text-capitalize">
-                                    {{ Auth::user()->roles->map(fn ($r) => $r->display_name ?: $r->name)->join(', ') ?: 'No role assigned' }}
-                                </p>
-                                <hr />
-
-                                <div class="profile-notification-scroll position-relative"
-                                    style="max-height: calc(100vh - 280px)">
-                                    <a href="{{ route('backend.profile.edit') }}" class="dropdown-item">
-                                        <i class="ti ti-settings"></i>
-                                        <span>Account Settings</span>
-                                    </a>
-
-                                    <form method="POST" action="{{ route('backend.logout') }}">
-                                        @csrf
-
-                                        <a href="javascript:void(0);" class="dropdown-item"
-                                            onclick="event.preventDefault(); this.closest('form').submit();">
-                                            <i class="ti ti-logout"></i>
-                                            <span>Logout</span>
-                                        </a>
-                                    </form>
-                                </div>
+                        <div class="dropdown-menu dropdown-user-profile dropdown-menu-end pc-h-dropdown p-2">
+                            <div class="px-2 pt-1 pb-2 border-bottom mb-1">
+                                <div class="fw-semibold">{{ $staffUser?->name }}</div>
+                                <div class="small y-muted text-truncate">{{ $staffUser?->email }}</div>
+                                <span class="y-pill y-tone-brand mt-2"><i class="ti ti-shield-check"></i>{{ $roleText }}</span>
                             </div>
+                            <a href="{{ route('backend.profile.edit') }}" class="dropdown-item">
+                                <i class="ti ti-settings"></i><span>Account settings</span>
+                            </a>
+                            <form method="POST" action="{{ route('backend.logout') }}">
+                                @csrf
+                                <button type="submit" class="dropdown-item text-danger">
+                                    <i class="ti ti-logout"></i><span>Log out</span>
+                                </button>
+                            </form>
                         </div>
                     </li>
                 </ul>
@@ -328,7 +295,7 @@
 
     <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.js"></script>
     <script src="{{ asset('backend/js/custom.js') }}"></script>
-    <script src="{{ asset('backend/js/crud.js') }}"></script>
+    <script src="{{ asset('backend/js/crud.js') }}?v=2"></script>
 
     <script>
         window.logoPaths = {

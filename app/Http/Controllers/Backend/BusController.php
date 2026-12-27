@@ -41,9 +41,9 @@ class BusController extends Controller
             })
             ->addColumn('action', function ($row) {
                 return '<div class="btn-group">
-                            <button class="btn btn-sm btn-light-success trips-btn" data-id="' . $row->id . '" title="Manage Trips"><i class="ti ti-calendar"></i></button>
-                            <button class="btn btn-sm btn-light-primary" onclick="CRUD.open(' . $row->id . ')"><i class="ti ti-edit"></i></button>
-                            <button class="btn btn-sm btn-light-danger" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
+                            <button class="btn btn-sm btn-light-success trips-btn" data-id="' . $row->id . '" title="Manage trips" aria-label="Manage trips"><i class="ti ti-calendar"></i></button>
+                            <button class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(' . $row->id . ')"><i class="ti ti-edit"></i></button>
+                            <button class="btn btn-sm btn-light-danger" title="Delete" aria-label="Delete" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
                         </div>';
             })
             ->rawColumns(['status', 'action'])

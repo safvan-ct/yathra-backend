@@ -51,8 +51,8 @@ class OperatorController extends Controller
             })
             ->addColumn('action', function ($row) {
                 return '<div class="btn-group">
-                            <button class="btn btn-sm btn-light-primary" onclick="CRUD.open(' . $row->id . ')"><i class="ti ti-edit"></i></button>
-                            <button class="btn btn-sm btn-light-danger" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
+                            <button class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(' . $row->id . ')"><i class="ti ti-edit"></i></button>
+                            <button class="btn btn-sm btn-light-danger" title="Delete" aria-label="Delete" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
                         </div>';
             })
             ->rawColumns(['status', 'action'])

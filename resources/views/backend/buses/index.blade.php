@@ -1,29 +1,24 @@
 @extends('layouts.backend')
 
 @section('content')
-    <div class="selectFilter" style="display:none; min-width: 250px;">
-        <select id="operatorFilter" class="form-select border-0 bg-light selectFilter">
-            <option value="">All Operators</option>
-            @if (request('operator_id'))
-                <option value="{{ request('operator_id') }}" selected>Operator #{{ request('operator_id') }}</option>
-            @endif
-        </select>
-    </div>
+    <x-admin.page-head icon="bus" title="Buses &amp; Trips"
+        subtitle="Every bus, its operator and seats. Use the calendar button on a row to manage its trips. Filter by operator on the right.">
+        <div class="selectFilter">
+            <select id="operatorFilter" class="form-select border-0 bg-light selectFilter">
+                <option value="">All Operators</option>
+                @if (request('operator_id'))
+    <option value="{{ request('operator_id') }}" selected>Operator #{{ request('operator_id') }}</option>
+                @endif
+            </select>
+        </div>
+            <button class="btn btn-primary shadow-sm rounded-pill px-4" onclick="CRUD.open()">
+                <i class="ti ti-plus me-1"></i> Add Bus
+            </button>
+    </x-admin.page-head>
 
     <div class="row">
         <div class="col-sm-12">
             <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 text-primary fw-bold">
-                        <i class="ti ti-bus me-2"></i>Bus Management
-                    </h5>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-primary shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-                            <i class="ti ti-plus me-1"></i> Add Bus
-                        </button>
-                    </div>
-                </div>
-
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover" id="dataTable">

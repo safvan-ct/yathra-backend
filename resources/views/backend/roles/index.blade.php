@@ -1,23 +1,16 @@
 @extends('layouts.backend')
 
 @section('content')
+    <x-admin.page-head icon="shield-lock" title="Roles"
+        subtitle="Groups of permissions you can give to staff.">
+        <button class="btn btn-primary add-btn shadow-sm rounded-pill px-4" onclick="CRUD.open()">
+            <i class="ti ti-plus me-1"></i>Add New Role
+        </button>
+    </x-admin.page-head>
+
     <div class="row">
         <div class="col-sm-12">
             <div class="card border-0 shadow-sm overflow-hidden">
-                <div class="card-header bg-white border-0 py-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h4 class="mb-0 text-primary fw-bold">Role Hierarchy</h4>
-                            <p class="text-muted small mb-0">Manage system access levels and permissions with
-                                high-performance pagination</p>
-                        </div>
-
-                        <button class="btn btn-primary add-btn shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-                            <i class="ti ti-plus me-1"></i>Add New Role
-                        </button>
-                    </div>
-                </div>
-
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover table-custom" id="dataTable">

@@ -10,7 +10,7 @@ Two surfaces share the same Services:
 - `composer setup`: install, generate a key, migrate, build front-end assets
 - `composer dev`: `artisan serve` + `queue:listen` + vite, run together
 - `php artisan migrate --seed`: seeders in `database/seeders` (roles/permissions → states → districts → cities → stations → routes → operators → buses → trips)
-- `composer test`: Pest on in-memory SQLite (`tests/Feature/ApiSecurityTest.php`, `AuthSecurityTest.php`). Trip search tests need MySQL.
+- `composer test`: Pest on in-memory SQLite (`tests/Feature/ApiSecurityTest.php`, `AuthSecurityTest.php`, `AdminPanelTest.php`). Trip search tests need MySQL.
 - `vendor/bin/pint`: code style
 - API collection: `Yathra_API.json`
 
@@ -62,6 +62,16 @@ Every group has a named `throttle:` limiter (see Security). `{id}` params use `-
   `index` (view), `datatable`, `form/{id?}` (modal HTML), `store`, `update/{id}` (PUT), `toggle-status/{id}` (PATCH), `destroy/{id}`, plus `search` (select2) and `import`, `import-preview`, `import-commit` for locations.
 - `datatable` does `DataTables::of($service->list($filters, 1000)->getCollection())`, with `addColumn` HTML for the status switch and action buttons, then `rawColumns`.
 - Writes return `response()->json(['message' => '...'])`. The front end calls `CRUD.open(id)`, `CRUD.delete(id)` and `toggleActive(url)` (defined in `resources/views/layouts/backend.blade.php`).
+
+## Admin UI (Berry template + `public/backend/css/admin.css`)
+- **One accent: brand green `--y-brand: #087a33`.** Tokens and every override live in `admin.css` (loaded last in `layouts/backend` and `layouts/backend-auth`; bump `?v=` after edits). It remaps `--bs-primary`, `.btn-primary`, `.text-primary` and the sidebar active colour, so use the normal Bootstrap `primary` classes and never hard-code blue or purple. Tones `y-tone-good|warn|bad|info|brand` are contrast-checked (≥ 4.5:1). A status is always **icon + word**, never colour alone (`<span class="y-pill y-tone-good"><i class="ti ti-circle-check"></i>Active</span>`).
+- **Page header**: every list page starts with `<x-admin.page-head icon="bus" title="Buses" subtitle="One plain sentence.">…action buttons / filter selects…</x-admin.page-head>` (`resources/views/components/admin/page-head.blade.php`). The `<title>` and breadcrumb come from `@section('title')` (optional `@section('crumb_section')`).
+- **Sidebar**: the `$nav` array at the top of `layouts/backend.blade.php` (sections Transit data / Community / Administration). Each item has `route`, `match` patterns (`Str::is` on the route name, which drives the active state and open submenu), optional `badge`, `visible`. Add new pages there.
+- **Icons: Tabler 1.41.1 only.** Many newer names (`api`, `layout-dashboard`, `*-filled`, `inbox-off`…) render blank. Check first: `grep "\.ti-NAME:before" public/backend/fonts/tabler-icons.min.css`.
+- **Shared data**: a View composer in `AppServiceProvider` gives `$pendingSuggestions` (cached 60 s, key `backend:pending-suggestions`) to the layout, dashboard and Suggestion Hub.
+- **Datatable cells**: `crud.js` `columnToggleStatus` (pill button) and `columnActions` (icon buttons). Controller-built action buttons use `btn-light-primary|danger|success` with `title` + `aria-label`.
+- **Dashboard** (`DashboardController`): work-to-do cards, network counts (one `COUNT/SUM(is_active)` query per table), last 8 activity-log rows (`ActivityLog::actor()` morphTo), all cached 60 s under `backend:dashboard`. Health card from `MonitoringService::report('24h')` only for admin/developer.
+- Tests: `tests/Feature/AdminPanelTest.php` renders every list page and the dashboard. Add new pages to its dataset.
 
 ## Auth
 | Actor | Model / table | Login | Guard |

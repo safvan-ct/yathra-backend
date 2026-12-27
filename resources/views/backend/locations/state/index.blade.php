@@ -1,24 +1,20 @@
 @extends('layouts.backend')
 
 @section('content')
+    <x-admin.page-head icon="map" title="States"
+        subtitle="Top of the location tree: states → districts → cities → stations.">
+        <button class="btn btn-outline-primary shadow-sm rounded-pill px-4" data-bs-toggle="modal"
+            data-bs-target="#importModal">
+            <i class="ti ti-file-import me-1"></i>Bulk Import
+        </button>
+        <button class="btn btn-primary btn-action-add shadow-sm rounded-pill px-4" onclick="CRUD.open()">
+            <i class="ti ti-plus me-1"></i>Add State
+        </button>
+    </x-admin.page-head>
+
     <div class="row">
         <div class="col-sm-12">
             <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 text-primary fw-bold">
-                        <i class="ti ti-map me-2"></i>State Management
-                    </h5>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-outline-primary shadow-sm rounded-pill px-4" data-bs-toggle="modal"
-                            data-bs-target="#importModal">
-                            <i class="ti ti-file-import me-1"></i>Bulk Import
-                        </button>
-                        <button class="btn btn-primary btn-action-add shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-                            <i class="ti ti-plus me-1"></i>Add State
-                        </button>
-                    </div>
-                </div>
-
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover table-custom" id="dataTable">

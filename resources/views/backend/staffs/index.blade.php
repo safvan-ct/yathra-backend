@@ -1,29 +1,24 @@
 @extends('layouts.backend')
 
 @section('content')
-    <div class="selectFilter" style="display:none; min-width: 200px;">
-        <select id="getFilter">
-            <option value="">All Roles</option>
-            @foreach ($roles as $role)
-                <option value="{{ $role->id }}">{{ $role->display_name }}</option>
-            @endforeach
-        </select>
-    </div>
+    <x-admin.page-head icon="users" title="Staff"
+        subtitle="People who can sign in to this admin panel. Filter by role on the right.">
+        <div class="selectFilter">
+            <select id="getFilter">
+                <option value="">All Roles</option>
+                @foreach ($roles as $role)
+    <option value="{{ $role->id }}">{{ $role->display_name }}</option>
+                @endforeach
+            </select>
+        </div>
+            <button class="btn btn-primary btn-action-add shadow-sm rounded-pill px-4" onclick="CRUD.open()">
+                <i class="ti ti-user-plus me-1"></i>Add Staff
+            </button>
+    </x-admin.page-head>
 
     <div class="row">
         <div class="col-sm-12">
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 py-2 d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 text-primary fw-bold">
-                        <i class="ti ti-users me-2"></i>Staff Management
-                    </h5>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-primary btn-action-add shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-                            <i class="ti ti-user-plus me-1"></i>Add Staff
-                        </button>
-                    </div>
-                </div>
-
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover table-custom" id="dataTable">

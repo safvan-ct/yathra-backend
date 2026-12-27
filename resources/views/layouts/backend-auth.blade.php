@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <title>{{ config('app.name') }}</title>
+    <title>Sign in · {{ config('app.name') }} Admin</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, minimal-ui" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -12,6 +12,7 @@
     <link rel="icon" href="{{ asset('img/logo.png') }}" type="image/x-icon" />
     <link rel="stylesheet" href="{{ asset('backend/css/style.css') }}" id="main-style-link" />
     <link rel="stylesheet" href="{{ asset('backend/css/style-preset.css') }}" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=1" />
 </head>
 
 <body>
@@ -30,7 +31,7 @@
                             {{-- <div class="fw-bold fs-2">
                                 <span class="text-success">AL</span>-<span class="text-danger">AQSA</span>
                             </div> --}}
-                            <img src="{{ asset('img/logo.png') }}" alt="image" class="img-fluid brand-logo" style="height: 75px" />
+                            <img src="{{ asset('img/logo.png') }}" alt="{{ config('app.name') }}" class="img-fluid brand-logo" style="height: 75px" />
                         </a>
 
                         @yield('content')

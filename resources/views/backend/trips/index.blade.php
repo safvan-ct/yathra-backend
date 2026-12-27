@@ -1,31 +1,21 @@
 @extends('layouts.backend')
 
 @section('content')
+    <x-admin.page-head icon="calendar-time" :title="isset($bus) ? 'Trips · ' . $bus->bus_name . ' (' . $bus->bus_number . ')' : 'Trips'"
+        subtitle="Departure and arrival times, and the days each trip runs.">
+        <a href="{{ route('backend.buses.index') }}"
+            class="btn btn-outline-secondary shadow-sm rounded-pill px-4">
+            <i class="ti ti-arrow-left me-1"></i> Back to Buses
+        </a>
+        <button class="btn btn-primary shadow-sm rounded-pill px-4"
+            onclick="openTripModal(0, '{{ $busId }}')">
+            <i class="ti ti-plus me-1"></i> Add Trip
+        </button>
+    </x-admin.page-head>
+
     <div class="row">
         <div class="col-sm-12">
             <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 text-primary fw-bold">
-                        <i class="ti ti-calendar-time me-2"></i>
-                        @if (isset($bus))
-                            Trips for: <span class="text-dark">{{ $bus->bus_name }} ({{ $bus->bus_number }})</span>
-                        @else
-                            Trip Management
-                        @endif
-                    </h5>
-
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('backend.buses.index') }}"
-                            class="btn btn-outline-secondary shadow-sm rounded-pill px-4">
-                            <i class="ti ti-arrow-left me-1"></i> Back to Buses
-                        </a>
-
-                        <button class="btn btn-primary shadow-sm rounded-pill px-4"
-                            onclick="openTripModal(0, '{{ $busId }}')">
-                            <i class="ti ti-plus me-1"></i> Add Trip
-                        </button>
-                    </div>
-                </div>
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover" id="dataTable">

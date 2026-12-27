@@ -63,8 +63,8 @@ class TripController extends Controller
             ->addColumn('action', function ($row) {
                 $busQuery = $row->bus_id ? '?bus_id=' . $row->bus_id : '';
                 return '<div class="btn-group">
-                            <button class="btn btn-sm btn-light-primary" onclick="CRUD.open(' . $row->id . ', \'' . $busQuery . '\')"><i class="ti ti-edit"></i></button>
-                            <button class="btn btn-sm btn-light-danger" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
+                            <button class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(' . $row->id . ', \'' . $busQuery . '\')"><i class="ti ti-edit"></i></button>
+                            <button class="btn btn-sm btn-light-danger" title="Delete" aria-label="Delete" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
                         </div>';
             })
             ->rawColumns(['status', 'action'])

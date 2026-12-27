@@ -20,7 +20,7 @@
         <label class="form-label text-muted fw-bold">Action</label>
         <div class="p-2 bg-light rounded shadow-sm">
             <span
-                class="badge bg-{{ $log->action === 'delete' ? 'danger' : ($log->action === 'update' ? 'warning' : 'success') }} px-3 rounded-pill">
+                class="badge bg-{{ str_contains($log->action, 'delete') ? 'danger' : (str_starts_with($log->action, 'update') ? 'warning' : 'success') }} px-3 rounded-pill">
                 {{ strtoupper($log->action) }}
             </span>
         </div>
@@ -53,57 +53,47 @@
     </div>
 
     @if ($log->changes)
+        @php
+            // Normalise the three stored shapes into rows of [field, before, after]:
+            // created {new:{..}}, deleted {old:{..}}, updated {field:{old,new}}.
+            $fmt = fn ($v) => $v === null ? '—' : (is_scalar($v) ? (is_bool($v) ? ($v ? 'true' : 'false') : (string) $v) : json_encode($v, JSON_UNESCAPED_UNICODE));
+            $rows = [];
+            $c = $log->changes;
+            if (isset($c['new']) && is_array($c['new']) && count($c) === 1) {
+                foreach ($c['new'] as $k => $v) { $rows[] = [$k, null, $fmt($v)]; }
+            } elseif (isset($c['old']) && is_array($c['old']) && count($c) === 1) {
+                foreach ($c['old'] as $k => $v) { $rows[] = [$k, $fmt($v), null]; }
+            } else {
+                foreach ($c as $k => $v) {
+                    $rows[] = is_array($v) && (array_key_exists('old', $v) || array_key_exists('new', $v))
+                        ? [$k, $fmt($v['old'] ?? null), $fmt($v['new'] ?? null)]
+                        : [$k, null, $fmt($v)];
+                }
+            }
+        @endphp
         <div class="col-12 mt-3">
-            <label class="form-label text-muted fw-bold">Data Changes</label>
-            <div class="table-responsive bg-light p-3 rounded shadow-sm border">
-                <table class="table table-sm table-bordered mb-0">
-                    <thead class="bg-white">
+            <label class="form-label text-muted fw-bold">What changed</label>
+            <div class="table-responsive border rounded-3">
+                <table class="table table-sm mb-0 y-diff">
+                    <thead>
                         <tr>
-                            <th>Field</th>
-                            <th>Before / Info</th>
+                            <th style="width: 26%;">Field</th>
+                            <th>Before</th>
+                            <th>After</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($log->changes as $key => $value)
+                        @foreach ($rows as [$field, $before, $after])
                             <tr>
-                                <td class="fw-bold bg-white" style="width: 30%;">
-                                    {{ ucwords(str_replace('_', ' ', $key)) }}</td>
-                                <td>
-                                    @if (is_array($value))
-                                        @if (isset($value['old']) || isset($value['new']))
-                                            <div class="d-flex flex-column gap-2">
-                                                @isset($value['old'])
-                                                    <div
-                                                        class="p-2 bg-soft-danger text-danger rounded border border-danger border-opacity-10">
-                                                        <small class="d-block text-uppercase fw-bold opacity-50 mb-1">
-                                                            Old Value
-                                                        </small>
-                                                        {{ is_string($value['old']) ? $value['old'] : json_encode($value['old']) }}
-                                                    </div>
-                                                @endisset
-
-                                                @isset($value['new'])
-                                                    <div
-                                                        class="p-2 bg-soft-success text-success rounded border border-success border-opacity-10">
-                                                        <small class="d-block text-uppercase fw-bold opacity-50 mb-1">
-                                                            New Value
-                                                        </small>
-                                                        {{ is_string($value['new']) ? $value['new'] : json_encode($value['new']) }}
-                                                    </div>
-                                                @endisset
-                                            </div>
-                                        @else
-                                            <pre class="mb-0 small"><code>{{ json_encode($value, JSON_PRETTY_PRINT) }}</code></pre>
-                                        @endif
-                                    @else
-                                        {{ $value }}
-                                    @endif
-                                </td>
+                                <th scope="row" class="fw-semibold" style="font-family: inherit;">{{ \Illuminate\Support\Str::headline($field) }}</th>
+                                <td class="{{ $before !== null ? 'y-old' : '' }}">{{ $before ?? '—' }}</td>
+                                <td class="{{ $after !== null ? 'y-new' : '' }}">{{ $after ?? '—' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+            <div class="small y-muted mt-1">Phone numbers are masked; PINs and passwords are never stored.</div>
         </div>
     @endif
 </div>

@@ -19,4 +19,10 @@ class ActivityLog extends Model
             'changes' => 'json',
         ];
     }
+
+    /** Who made the change (Staff or User); null for system/seeder changes. */
+    public function actor(): \Illuminate\Database\Eloquent\Relations\MorphTo
+    {
+        return $this->morphTo();
+    }
 }

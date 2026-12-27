@@ -4,8 +4,8 @@
     <div class="row">
         <div class="d-flex justify-content-center">
             <div class="auth-header">
-                <h2 class="text-secondary mt-3"><b>Hi, Welcome Back</b></h2>
-                <p class="f-16 mt-2">Enter your credentials to continue</p>
+                <h2 class="mt-3 fw-semibold" style="color: var(--y-text)">Sign in to Yathra Admin</h2>
+                <p class="f-16 mt-2">Use your staff email and password.</p>
             </div>
         </div>
     </div>
@@ -18,7 +18,7 @@
         @csrf
 
         <div class="form-floating mb-2 emailDiv">
-            <input type="email" class="form-control" id="email" name="email" value="{{ old('email', 'dev@yathra.com') }}" required
+            <input type="email" class="form-control" id="email" name="email" value="{{ old('email') }}" required
                 autofocus autocomplete="username" placeholder="" autocomplete="new-password" />
             <label for="email">Email Address / Username</label>
 
@@ -29,7 +29,7 @@
 
         <div class="form-floating mb-2 passwordDiv">
             <input type="password" class="form-control" id="password" name="password" required
-                autocomplete="current-password" placeholder="" value="dev@1234"/>
+                autocomplete="current-password" placeholder="" />
             <label for="password">Password</label>
 
             @if ($errors->has('password'))
@@ -49,7 +49,7 @@
         </div>
 
         <div class="d-grid mt-4">
-            <button type="submit" class="btn btn-secondary">Sign In</button>
+            <button type="submit" class="btn btn-primary">Sign in</button>
         </div>
     </form>
 

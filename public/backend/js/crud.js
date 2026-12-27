@@ -180,7 +180,7 @@ class CRUD {
             .finally(() => hideLoader());
     }
 
-    // reusable toggle column
+    // reusable toggle column: a clickable status pill (icon + word, never colour alone)
     static columnToggleStatus(field = "is_active", table = "dataTable") {
         return {
             data: field,
@@ -188,14 +188,16 @@ class CRUD {
             searchable: false,
             render: (data, type, row) => {
                 const label = data ? "Active" : "Inactive";
-                const color = data ? "text-success" : "text-danger";
+                const tone = data ? "y-tone-good" : "y-tone-bad";
+                const icon = data ? "ti-circle-check" : "ti-circle-x";
+                const next = data ? "deactivate" : "activate";
 
-                return `<button  class="btn btn-link ${color}" onclick="CRUD.toggleStatus(${row.id}, '${field}', '${table}')">${label}</button>`;
+                return `<button type="button" class="btn p-0 border-0 bg-transparent" title="Click to ${next}" aria-label="${label}. Click to ${next}" onclick="CRUD.toggleStatus(${row.id}, '${field}', '${table}')"><span class="y-pill ${tone}"><i class="ti ${icon}"></i>${label}</span></button>`;
             },
         };
     }
 
-    // reusable action buttons column
+    // reusable action buttons column: labelled icon buttons
     static columnActions(
         edit = true,
         del = true,
@@ -207,16 +209,18 @@ class CRUD {
             orderable: false,
             searchable: false,
             render: (data, type, row) => {
-                return `
-                    <button class="btn btn-link" onclick="CRUD.open(${
-                        row.id
-                    }, ${attributeId})">Edit</button>
+                return `<div class="btn-group">
                     ${
-                        del
-                            ? `<button class="btn btn-link text-danger" onclick="CRUD.delete(${row.id}, '${table}')">Delete</button>`
+                        edit
+                            ? `<button type="button" class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(${row.id}, ${attributeId})"><i class="ti ti-edit"></i></button>`
                             : ""
                     }
-                `;
+                    ${
+                        del
+                            ? `<button type="button" class="btn btn-sm btn-light-danger" title="Delete" aria-label="Delete" onclick="CRUD.delete(${row.id}, '${table}')"><i class="ti ti-trash"></i></button>`
+                            : ""
+                    }
+                </div>`;
             },
         };
     }

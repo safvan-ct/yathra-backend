@@ -144,27 +144,13 @@
         }
     </style>
 
-    <div class="row mb-4 align-items-end">
-        <div class="col-md-8">
-            <div class="d-flex align-items-center mb-1">
-                <div class="bg-primary text-white rounded-3 p-2 me-3 shadow-primary">
-                    <i class="ti ti-inbox fs-4"></i>
-                </div>
-                <div>
-                    <h3 class="fw-bold text-dark mb-0">Suggestion Hub</h3>
-                    <p class="text-muted smaller mb-0 text-uppercase fw-bold opacity-75" style="letter-spacing: 1px;">
-                        Moderation Command Center
-                    </p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 text-md-end">
-            <div class="badge bg-soft-primary text-primary p-2 px-3 border rounded-pill">
-                <i class="ti ti-activity me-1"></i>
-                <span class="fw-bold">Active Stream</span>
-            </div>
-        </div>
-    </div>
+    <x-admin.page-head icon="message-2" title="Suggestion Hub"
+        subtitle="Data sent in by app users. Pick one on the left, check it, then approve, reject or flag it.">
+        <span class="y-pill {{ ($pendingSuggestions ?? 0) > 0 ? 'y-tone-warn' : 'y-tone-good' }}">
+            <i class="ti {{ ($pendingSuggestions ?? 0) > 0 ? 'ti-clock' : 'ti-circle-check' }}"></i>
+            {{ ($pendingSuggestions ?? 0) > 0 ? number_format($pendingSuggestions) . ' waiting for review' : 'Nothing waiting' }}
+        </span>
+    </x-admin.page-head>
 
     <div class="split-pane-outer shadow-sm">
         <div class="split-pane-container">
@@ -199,7 +185,7 @@
                         class="empty-state d-flex flex-column align-items-center justify-content-center h-100 p-5 text-center">
                         <div class="icon-shape bg-soft-primary text-primary rounded-circle mb-4 shadow-sm"
                             style="width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(92, 107, 192, 0.1) 0%, rgba(92, 107, 192, 0.05) 100%);">
-                            <i class="ti ti-layout-dashboard fs-1 opacity-50"></i>
+                            <i class="ti ti-dashboard fs-1 opacity-50"></i>
                         </div>
                         <h4 class="fw-bold text-dark">Moderation Command Center</h4>
                         <p class="text-muted max-width-300 mx-auto">
@@ -335,7 +321,7 @@
                     <div class="card border-0 shadow-sm h-100 bg-white" style="border-radius: 18px;">
                         <div class="empty-state d-flex flex-column align-items-center justify-content-center h-100 p-5 text-center">
                             <div class="icon-shape bg-soft-primary text-primary rounded-circle mb-4 shadow-sm" style="width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(92, 107, 192, 0.1) 0%, rgba(92, 107, 192, 0.05) 100%);">
-                                <i class="ti ti-layout-dashboard fs-1 opacity-50"></i>
+                                <i class="ti ti-dashboard fs-1 opacity-50"></i>
                             </div>
                             <h4 class="fw-bold text-dark">Moderation Command Center</h4>
                             <p class="text-muted max-width-300 mx-auto">

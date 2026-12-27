@@ -51,6 +51,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -112,6 +114,11 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $this->configureRateLimiting();
+
+        // Sidebar badge: suggestions waiting for review (cached 60 s; one cheap COUNT).
+        View::composer(['layouts.backend', 'backend.suggestions.index', 'backend.dashboard'], function ($view) {
+            $view->with('pendingSuggestions', Cache::remember('backend:pending-suggestions', 60, fn () => \App\Models\Suggestion::where('status', \App\Enums\SuggestionStatus::Pending->value)->count()));
+        });
 
         // $request->perPage(): ?per_page clamped to 1..security.max_per_page (default 15).
         Request::macro('perPage', function (int $default = 15): int {
