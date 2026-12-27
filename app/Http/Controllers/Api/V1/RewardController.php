@@ -33,7 +33,7 @@ class RewardController extends Controller
         $this->suggestionService->validateUser($request);
 
         $userId  = $request->user()->id;
-        $perPage = $request->input('per_page', 15);
+        $perPage = $request->perPage();
 
         $rewards = $this->rewardRepository->getUserRewards($userId, $perPage);
 

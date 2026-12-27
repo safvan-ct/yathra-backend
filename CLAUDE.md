@@ -10,7 +10,7 @@ Two surfaces share the same Services:
 - `composer setup`: install, generate a key, migrate, build front-end assets
 - `composer dev`: `artisan serve` + `queue:listen` + vite, run together
 - `php artisan migrate --seed`: seeders in `database/seeders` (roles/permissions → states → districts → cities → stations → routes → operators → buses → trips)
-- `composer test`: Pest. Only the example tests exist so far.
+- `composer test`: Pest on in-memory SQLite (`tests/Feature/ApiSecurityTest.php`, `AuthSecurityTest.php`). Trip search tests need MySQL.
 - `vendor/bin/pint`: code style
 - API collection: `Yathra_API.json`
 
@@ -18,7 +18,8 @@ Two surfaces share the same Services:
 
 ```
 routes/api.php  (prefix v1)
-  → middleware: auth:sanctum, role:admin,staff (CheckRole) / permission:x (CheckPermission)
+  → global: SecurityHeaders, RecordRequestMetrics · api group: RequireAppKey (optional), HandleCors
+  → middleware: throttle:api-*, auth:sanctum, abilities:staff, role:admin,staff (CheckRole) / permission:x (CheckPermission)
   → FormRequest  app/Http/Requests/{Store,Update}XRequest   (authorize() returns true; rules + withValidator)
   → Controller   app/Http/Controllers/Api/V1/XController     (plain class, constructor-injects XService)
   → Service      app/Services/XService                       (business rules, normalisation, transactions)
@@ -35,13 +36,13 @@ routes/api.php  (prefix v1)
 - Success: `{ "status": true, "message": "...", "data": ... }`
 - Error: `{ "status": false, "message": "...", "errors": ... }`
 - Paginated: `{ status, message, data: [...items], pagination: { total, count, per_page, current_page, total_pages } }`. Pass a `XResource::collection($paginator)`.
-- Status codes: 201 on create, 404 for not found, 401 for unauthorized.
+- Status codes: 201 on create, 404 not found, 401 not logged in / token expired, 403 not allowed, 422 validation, 429 rate limited, 500 (generic message when `APP_DEBUG=false`). `bootstrap/app.php` renders every API exception in this envelope.
 
 ### Conventions in the layers
-- Controllers stay thin. List filters come from `$request->only([...])`, and `per_page` from `$request->input('per_page', 15)`.
+- Controllers stay thin. List filters come from `$request->only([...])`, and the page size from `$request->perPage()` (macro in AppServiceProvider, clamps `?per_page` to 1..100). Never read `per_page` raw.
 - **Not found**: the repository's `find/update` returns `null` and `delete` returns `false`. The controller maps that to `ApiResponse::error('X not found', null, 404)`. The code does not use `findOrFail`.
 - **Business-rule errors**: the service throws `ValidationException::withMessages(['field' => ['msg']])`, which Laravel renders as 422.
-- **Auth errors**: `Illuminate\Validation\UnauthorizedException` is rendered as a 401 JSON `ApiResponse::error` in `bootstrap/app.php`.
+- **Auth errors**: `UnauthorizedException` and `AuthenticationException` → 401; role/permission failures throw `AuthorizationException` → 403. All rendered as `ApiResponse::error` in `bootstrap/app.php`.
 - Repositories own the query building (filters, `with()`, ordering, `paginate`). `update` returns `$model->fresh(relations)`.
 - Services may read other models directly for cross-checks (e.g. `BusService::assertOperatorActive`) or resolve other services with `app(XService::class)`.
 - Resources nest relations with `new XResource($this->whenLoaded('rel'))`.
@@ -52,7 +53,7 @@ routes/api.php  (prefix v1)
 3. `auth:sanctum`: read endpoints for locations, operators and routes, `trips/active|today|day/{dayIndex}`, suggestions (user's own), rewards, trust
 4. `auth:sanctum` + `role:admin,staff`: all writes (`apiResource ... ->except(['index','show'])`), route nodes, `admin/suggestions/*`
 
-Put a static route segment (e.g. `trips/active`) before a `{id}` route.
+Every group has a named `throttle:` limiter (see Security). `{id}` params use `->whereNumber()` so `trips/active` is not caught by the public `trips/{id}`.
 
 ## Admin panel flow (Blade + AJAX)
 - `Backend\XController extends Controller` and reuses the **same Service** as the API.
@@ -74,7 +75,7 @@ Put a static route segment (e.g. `trips/active`) before a `{id}` route.
 - Staff accounts are created only in the admin panel. There is no public staff registration.
 - PIN reset by OTP is **off** (`auth.pin_reset_otp_enabled`, 503 from `EnsurePinResetOtpEnabled`) until SMS sending exists. Never return the OTP in a response. Support resets PINs with `php artisan user:reset-pin {phone}` after a WhatsApp request from the registered number.
 - OTP flow when enabled: `OtpService` → `otp_verifications` (`request-pin-reset-otp` → `verify-otp` → `reset-pin`). The OTP is required and works once.
-- RBAC: `roles`, `permissions`, `role_permission`, `staff_role`. `Staff::hasRole()` and `hasPermission()` back the `role:` and `permission:` middleware aliases. **Only `Staff` has these methods.** A `User` token on a `role:` route will error.
+- RBAC: `roles`, `permissions`, `role_permission`, `staff_role`. `Staff::hasRole()` and `hasPermission()` back the `role:` and `permission:` middleware aliases. **Only `Staff` has these methods.** The middleware refuses (403) anything that is not an active `Staff` whose token has the `staff` ability (session logins always pass).
 - Suggestion endpoints call `SuggestionService::validateUser($request)` to make sure the caller is a `User`.
 
 ## Database handling
@@ -85,7 +86,7 @@ Put a static route segment (e.g. `trips/active`) before a `{id}` route.
   `route_nodes`: `route_id`, `station_id`, `stop_sequence`, `distance_from_origin`, unique `(route_id, stop_sequence)` and `(route_id, station_id)`.
 - **Fleet**: `operators` (type Government/Private/Contract Carriage) → `buses` (`bus_number` + normalised `bus_number_code`, both unique) → `trips` (`bus_id`, `route_id`, `departure_time`, `arrival_time`, `days_of_week` JSON array of 7 flags, status Active/Cancelled/Delayed)
 - **Crowdsourcing**: `suggestions` (polymorphic `suggestable_type/id`, `proposed_for`, JSON `proposed_data`, `status` enum class, `type`) → `user_rewards` (`source_id` unique FK to suggestions). Trust lives on `users.trust_score` / `trust_level` (low <50, medium 50–149, high ≥150).
-- **System**: `activity_logs`, `otp_verifications`, `personal_access_tokens`, plus the `sessions`, `cache` and `jobs` tables (session, cache and queue all use the **database** driver).
+- **System**: `activity_logs`, `otp_verifications` (+`attempts`), `personal_access_tokens`, monitoring `api_request_logs` / `security_events` / `slow_queries` (no updated_at, 30-day retention), plus the `sessions`, `cache` and `jobs` tables (session, cache and queue all use the **database** driver).
 
 ### Model conventions
 - `SoftDeletes` on most domain models, plus an `is_active` boolean toggled by `toggle-status`.
@@ -119,6 +120,19 @@ Put a static route segment (e.g. `trips/active`) before a `{id}` route.
    - **Approved** → `handleApproval` creates or updates the target. Routes go through `TransitRouteService`, trips through `TripService`, route nodes by shifting sequences and creating the node, and everything else through `Model::create`. It then calls `RewardService::rewardUser` (new_entry 10, update 7, verification 5; one reward per suggestion) and `TrustService::onSuggestionApproved` (+10 / +5 / +3).
    - **Rejected** → trust −5. **Flagged** → trust −10.
 
+## Security (all settings in `config/security.php` + `config/cors.php`, env names in `.env.example`)
+- **Tokens**: user login → `createToken('user_app', ['user'], +30 days)`; staff API login → `['staff']`, +12 h. Old tokens are revoked **only after** the PIN/password is proven (a wrong guess must never log the real person out). Login checks: exists → not locked (5 fails / 15 min) → password → `is_active`. One generic error for all failures. Panel login (`sessionLogin`) uses the same checks.
+- **Rate limits** (named limiters in `AppServiceProvider::configureRateLimiting`, read config per request): `api-public` 60/min per IP, `api-read` 120/min, `api-write` 30/min, `api-suggestions` 10/hour (per user, else IP), `api-register` 5/min, `panel-login` 5/min per email+IP; plus the literal login/PIN-reset throttles. A new route **must** sit in a throttled group.
+- **CORS**: only `CORS_ALLOWED_ORIGINS`; no credentials (Bearer tokens). **App key**: `RequireAppKey` checks `X-App-Key` against `API_APP_KEYS` only when `API_APP_KEY_REQUIRED=true` (403 otherwise; public in the web app, so a bot filter, not auth).
+- **Headers**: `SecurityHeaders` (nosniff, frame options, referrer, permissions policy, API CSP `default-src 'none'`, `no-store` for token requests, HSTS when `FORCE_HTTPS`).
+- **Data**: OTPs stored as HMAC-SHA256 (`OtpService`, plain code only on `$verification->plainOtp`), 5 wrong guesses destroy it; PIN-reset request answers the same for unknown phones. `ActivityLogService::sanitize()` drops `security.never_log` keys (password, pin, otp, token…) and masks `security.mask_in_logs` (phone) at any depth; actor = panel staff or the Sanctum user. `SecurityEventService::mask()` for any phone/email shown in admin. Suggestion "update" approvals write only the target model's `$fillable` keys. Search filters are grouped in `where(fn…)` and must accept only scalars.
+
+## System Health dashboard (`/backend/monitoring`, `role:admin`)
+- `RecordRequestMetrics` (global, `terminate()` = after the response is sent) writes one `api_request_logs` row per API call: **route pattern only** (`api/v1/buses/{bus}`), status, ms, query count/ms, actor, IP. `DB::listen` → `RequestMetrics` singleton; queries ≥ `MONITORING_SLOW_QUERY_MS` go to `slow_queries` (SQL with `?`, never bindings). Monitoring errors are logged, never thrown.
+- `SecurityEventService::record($type, $identifier, $meta, $dedupeSeconds)` → `security_events` (failed_login, account_locked, rate_limited, unauthenticated, forbidden, invalid_app_key, otp_failed, inactive_account_login; labels in `LABELS`). Flood-prone types dedupe per IP via `Cache::add`.
+- `MonitoringService::report($range)` (24h/7d/30d, cached 60 s) builds verdicts (thresholds as class constants), timeline, slowest/failing endpoints, security, DB (MySQL `information_schema` sizes) and usage; `bucketExpr()` handles mysql/sqlite/pgsql. View: `resources/views/backend/monitoring/index.blade.php` (ApexCharts from `public/backend/js/plugins`, status badges = icon + word).
+- Retention: `ApiRequestLog`, `SecurityEvent`, `SlowQuery`, `OtpVerification` are `MassPrunable`; `routes/console.php` schedules `model:prune` 03:00 and `sanctum:prune-expired` 03:15. **Needs the server cron** `* * * * * php artisan schedule:run`.
+
 ## Adding a new module: checklist
 1. Migration (soft deletes + `is_active` if it's a domain entity, with indexes on FKs and filters)
 2. Model (`$fillable`, `$casts`, `$dontLog`, relations), and add it to the observer list in `AppServiceProvider::boot()`
@@ -131,8 +145,6 @@ Put a static route segment (e.g. `trips/active`) before a `{id}` route.
 9. Seeder, if reference data is needed (register it in `DatabaseSeeder`)
 
 ## Known gotchas (current code, not yet fixed)
-- `BusRepository::paginate` search uses an ungrouped `orWhere`, so a search ignores the other filters. Wrap it in `where(fn($q) => ...)`.
-- `ActivityLogService` checks only the `staff` and `web` guards, so writes made through Sanctum API requests are logged with a null actor.
 - The `suggestions.admin_id` FK references `users`, but `Suggestion::admin()` is `belongsTo(Staff)`.
 - `SuggestionService::submitSuggestion` sets `$data['type ']` (trailing space), so `type` falls back to the DB default `new_entry`.
 - The `user_rewards.activity_type` enum is `new_entry, verification` only, but `RewardActivityType::Update` writes `update`. Approving an *update* suggestion will fail the insert.

@@ -18,7 +18,7 @@ class SuggestionController extends Controller
 
     public function index(Request $request)
     {
-        $suggestions = $this->suggestionRepository->paginate(['user_id' => $request->user()->id], $request->input('per_page', 15));
+        $suggestions = $this->suggestionRepository->paginate(['user_id' => $request->user()->id], $request->perPage());
         return ApiResponse::paginated(SuggestionResource::collection($suggestions));
     }
 

@@ -17,7 +17,7 @@ class OperatorController
 
     public function index(Request $request): JsonResponse
     {
-        $operators = $this->operatorService->list($request->only(['search', 'type', 'is_active']), $request->input('per_page', 15));
+        $operators = $this->operatorService->list($request->only(['search', 'type', 'is_active']), $request->perPage());
         return ApiResponse::paginated(OperatorResource::collection($operators), 'Operators retrieved', 200);
     }
 

@@ -25,7 +25,7 @@ class SuggestionController extends Controller
             $filters['status'] = $request->input('status');
         }
 
-        $suggestions = $this->suggestionRepository->paginate($filters, $request->input('per_page', 15));
+        $suggestions = $this->suggestionRepository->paginate($filters, $request->perPage());
 
         return ApiResponse::paginated(SuggestionResource::collection($suggestions));
     }

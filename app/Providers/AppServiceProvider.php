@@ -44,7 +44,13 @@ use App\Repositories\Interfaces\SuggestionRepositoryInterface;
 use App\Repositories\Interfaces\TransitRouteRepositoryInterface;
 use App\Repositories\Interfaces\TripRepositoryInterface;
 use App\Repositories\Interfaces\UserRepositoryInterface;
+use App\Support\Monitoring\RequestMetrics;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -54,6 +60,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One metrics collector per request (see RecordRequestMetrics middleware)
+        $this->app->singleton(RequestMetrics::class);
+
         // Bind repository interfaces to implementations
         $this->app->bind(UserRepositoryInterface::class, UserRepository::class);
         $this->app->bind(StaffRepositoryInterface::class, StaffRepository::class);
@@ -97,5 +106,42 @@ class AppServiceProvider extends ServiceProvider
         foreach ($models as $model) {
             $model::observe(ActivityLogObserver::class);
         }
+
+        if (config('security.force_https')) {
+            URL::forceScheme('https');
+        }
+
+        $this->configureRateLimiting();
+
+        // $request->perPage(): ?per_page clamped to 1..security.max_per_page (default 15).
+        Request::macro('perPage', function (int $default = 15): int {
+            /** @var Request $this */
+            return max(1, min((int) $this->input('per_page', $default), (int) config('security.max_per_page', 100)));
+        });
+
+        // Count queries and catch slow ones for the System Health dashboard.
+        if (config('security.monitoring.enabled')) {
+            DB::listen(fn ($query) => $this->app->make(RequestMetrics::class)->recordQuery($query));
+        }
+    }
+
+    /**
+     * Named limiters used in routes as ->middleware('throttle:<name>').
+     * Signed-in callers are limited per account, guests per IP.
+     */
+    protected function configureRateLimiting(): void
+    {
+        $limit = fn (string $name) => (int) config("security.rate_limits.{$name}");
+        $by    = fn (Request $request) => $request->user()
+            ? class_basename($request->user()) . ':' . $request->user()->getKey()
+            : 'ip:' . $request->ip();
+
+        RateLimiter::for('api-public', fn (Request $request) => Limit::perMinute($limit('public'))->by('ip:' . $request->ip()));
+        RateLimiter::for('api-read', fn (Request $request) => Limit::perMinute($limit('read'))->by($by($request)));
+        RateLimiter::for('api-write', fn (Request $request) => Limit::perMinute($limit('write'))->by($by($request)));
+        RateLimiter::for('api-suggestions', fn (Request $request) => Limit::perHour($limit('suggestions'))->by($by($request)));
+        RateLimiter::for('api-register', fn (Request $request) => Limit::perMinute($limit('register'))->by('ip:' . $request->ip()));
+        RateLimiter::for('panel-login', fn (Request $request) => Limit::perMinute($limit('panel_login'))
+            ->by(strtolower((string) $request->input('email')) . '|' . $request->ip()));
     }
 }

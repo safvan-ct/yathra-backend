@@ -17,7 +17,7 @@ class DistrictController
 
     public function index(Request $request): JsonResponse
     {
-        $districts = $this->districtService->list($request->only(['search', 'state_id', 'is_active']), $request->input('per_page', 15));
+        $districts = $this->districtService->list($request->only(['search', 'state_id', 'is_active']), $request->perPage());
         return ApiResponse::success(DistrictResource::collection($districts), 'Districts retrieved', 200);
     }
 

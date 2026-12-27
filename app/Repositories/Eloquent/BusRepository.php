@@ -16,8 +16,9 @@ class BusRepository implements BusRepositoryInterface
         }
 
         if (! empty($filters['search'])) {
-            $query->where('bus_number', 'like', '%' . $filters['search'] . '%')
-                ->orWhere('bus_name', 'like', '%' . $filters['search'] . '%');
+            $search = is_scalar($filters['search']) ? (string) $filters['search'] : '';
+            $query->where(fn ($q) => $q->where('bus_number', 'like', "%{$search}%")
+                ->orWhere('bus_name', 'like', "%{$search}%"));
         }
 
         if (isset($filters['is_active'])) {

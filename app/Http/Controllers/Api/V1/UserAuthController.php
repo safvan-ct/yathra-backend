@@ -35,20 +35,14 @@ class UserAuthController extends Controller
      */
     public function login(UserLoginRequest $request): JsonResponse
     {
-        $user = $this->userAuthService->getByPhone($request->input('phone'));
-
-        if (! $user) {
-            return ApiResponse::error('Invalid phone or PIN', null, 401);
-        }
-
-        $user->tokens()->delete();
-
+        // One generic message for every failure (unknown phone, wrong PIN, locked, disabled).
         $token = $this->userAuthService->login($request->input('phone'), $request->input('pin'));
 
         if (! $token) {
-            $this->userAuthService->incrementLoginAttempts($user);
             return ApiResponse::error('Invalid phone or PIN', null, 401);
         }
+
+        $user = $this->userAuthService->getByPhone($request->input('phone'));
 
         return ApiResponse::success(['user' => new UserResource($user), 'token' => $token], 'Login successful');
     }
@@ -69,19 +63,23 @@ class UserAuthController extends Controller
      */
     public function requestPinResetOtp(Request $request): JsonResponse
     {
-        $request->validate(['phone' => 'required|string|exists:users,phone']);
+        // Format check only: the same answer is given whether or not the number is registered,
+        // so this endpoint cannot be used to find out who uses Yathra.
+        $request->validate(['phone' => 'required|string|regex:/^[0-9]{10,15}$/']);
 
-        $otp = $this->otpService->generateOtpForPinReset($request->input('phone'));
+        if ($this->userAuthService->getByPhone($request->input('phone'))) {
+            $otp = $this->otpService->generateOtpForPinReset($request->input('phone'));
 
-        // TODO: send $otp->otp by SMS here before enabling auth.pin_reset_otp_enabled.
-        // Never return the OTP in the response.
+            // TODO: send $otp->plainOtp by SMS here before enabling auth.pin_reset_otp_enabled.
+            // Never return the OTP in the response.
+        }
 
         return ApiResponse::success(
             [
                 'phone'      => $request->input('phone'),
-                'expires_at' => $otp->expires_at,
+                'expires_at' => now()->addMinutes(10),
             ],
-            'OTP sent successfully'
+            'If this number is registered, an OTP has been sent.'
         );
     }
 

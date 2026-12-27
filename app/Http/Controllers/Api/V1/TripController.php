@@ -17,7 +17,7 @@ class TripController
 
     public function index(Request $request): JsonResponse
     {
-        $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->input('per_page', 15));
+        $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
         return ApiResponse::paginated(TripResource::collection($trips), 'Trips retrieved', 200);
     }
 
@@ -59,19 +59,19 @@ class TripController
 
     public function active(Request $request): JsonResponse
     {
-        $trips = $this->tripService->listActive($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->input('per_page', 15));
+        $trips = $this->tripService->listActive($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
         return ApiResponse::paginated(TripResource::collection($trips), 'Active trips retrieved', 200);
     }
 
     public function byDay(Request $request, int $dayIndex): JsonResponse
     {
-        $trips = $this->tripService->getByDayIndex($dayIndex, $request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->input('per_page', 15));
+        $trips = $this->tripService->getByDayIndex($dayIndex, $request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
         return ApiResponse::paginated(TripResource::collection($trips), 'Trips retrieved', 200);
     }
 
     public function today(Request $request): JsonResponse
     {
-        $trips = $this->tripService->listTodayRunning($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->input('per_page', 15));
+        $trips = $this->tripService->listTodayRunning($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
         return ApiResponse::paginated(TripResource::collection($trips), "Today's running trips retrieved", 200);
     }
 

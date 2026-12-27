@@ -17,7 +17,7 @@ class CityController
 
     public function index(Request $request): JsonResponse
     {
-        $cities = $this->cityService->list($request->only(['search', 'district_id', 'is_active']), $request->input('per_page', 15));
+        $cities = $this->cityService->list($request->only(['search', 'district_id', 'is_active']), $request->perPage());
         return ApiResponse::success(CityResource::collection($cities), 'Cities retrieved', 200);
     }
 

@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Hash;
 class UserAuthService
 {
     public function __construct(
-        protected UserRepositoryInterface $userRepository
+        protected UserRepositoryInterface $userRepository,
+        protected SecurityEventService $events
     ) {}
 
     /**
@@ -27,22 +28,37 @@ class UserAuthService
         $user = $this->userRepository->findByPhone($phone);
 
         if (! $user) {
+            Hash::check($pin, '$2y$12$' . str_repeat('a', 53)); // same timing as a real check
+            $this->events->record(SecurityEventService::FAILED_LOGIN, $phone, ['actor' => 'user', 'reason' => 'unknown_phone']);
             return null;
         }
 
         if ($user->login_attempts >= 5 && $user->last_login_attempt && $user->last_login_attempt->diffInMinutes(now()) < 15) {
+            $this->events->record(SecurityEventService::ACCOUNT_LOCKED, $phone, ['actor' => 'user', 'actor_id' => $user->id]);
             return null;
         }
 
         if (! Hash::check($pin, $user->pin)) {
+            $this->incrementLoginAttempts($user);
+            $this->events->record(SecurityEventService::FAILED_LOGIN, $phone, ['actor' => 'user', 'actor_id' => $user->id]);
             return null;
         }
 
-        // Reset login attempts
+        if (! $user->is_active) {
+            $this->events->record(SecurityEventService::INACTIVE_LOGIN, $phone, ['actor' => 'user', 'actor_id' => $user->id]);
+            return null;
+        }
+
         $this->userRepository->update($user->id, ['login_attempts' => 0]);
 
-        // Create API token
-        return $user->createToken('auth_token')->plainTextToken;
+        // One active session per user: old tokens are revoked only after the PIN is proven correct.
+        $user->tokens()->delete();
+
+        return $user->createToken(
+            'user_app',
+            ['user'],
+            now()->addMinutes(config('security.tokens.user_minutes'))
+        )->plainTextToken;
     }
 
     /**

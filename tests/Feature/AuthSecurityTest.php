@@ -55,7 +55,7 @@ test('the otp is never returned', function () {
 
 test('a pin reset needs a verified otp', function () {
     config(['auth.pin_reset_otp_enabled' => true]);
-    OtpVerification::create(['phone' => PHONE, 'otp' => '111111', 'type' => 'pin_reset', 'expires_at' => now()->addMinutes(10)]);
+    OtpVerification::create(['phone' => PHONE, 'otp' => hash_hmac('sha256', '111111', config('app.key')), 'type' => 'pin_reset', 'expires_at' => now()->addMinutes(10)]);
 
     $this->postJson('/api/v1/user/verify-otp', ['phone' => PHONE])->assertStatus(422);
     $this->postJson('/api/v1/user/reset-pin', resetPayload())->assertStatus(422);
@@ -67,7 +67,7 @@ test('a pin reset needs a verified otp', function () {
 
 test('a verified otp resets the pin only once', function () {
     config(['auth.pin_reset_otp_enabled' => true]);
-    OtpVerification::create(['phone' => PHONE, 'otp' => '111111', 'type' => 'pin_reset', 'expires_at' => now()->addMinutes(10)]);
+    OtpVerification::create(['phone' => PHONE, 'otp' => hash_hmac('sha256', '111111', config('app.key')), 'type' => 'pin_reset', 'expires_at' => now()->addMinutes(10)]);
 
     $this->postJson('/api/v1/user/verify-otp', ['phone' => PHONE, 'otp' => '111111'])->assertOk();
     $this->postJson('/api/v1/user/reset-pin', resetPayload(['otp' => '111111']))->assertOk();

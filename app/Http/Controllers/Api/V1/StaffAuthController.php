@@ -20,22 +20,14 @@ class StaffAuthController extends Controller
      */
     public function login(StaffLoginRequest $request): JsonResponse
     {
-        $staff = $this->staffAuthService->getByEmail($request->input('email'));
-
-        if (! $staff) {
-            return ApiResponse::error('Invalid email or password', null, 401);
-        }
-
-        $staff->tokens()->delete();
-
+        // One generic message for every failure (unknown email, wrong password, locked, disabled).
         $token = $this->staffAuthService->login($request->input('email'), $request->input('password'));
 
         if (! $token) {
-            $this->staffAuthService->incrementLoginAttempts($staff);
             return ApiResponse::error('Invalid email or password', null, 401);
         }
 
-        $staff = $staff->load('roles');
+        $staff = $this->staffAuthService->getByEmail($request->input('email'))->load('roles');
 
         return ApiResponse::success(['staff' => new StaffResource($staff), 'token' => $token], 'Login successful');
     }
@@ -45,7 +37,7 @@ class StaffAuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
-        $staff = $request->user('staff');
+        $staff = $request->user();
         $this->staffAuthService->logout($staff);
 
         return ApiResponse::success(null, 'Logout successful');

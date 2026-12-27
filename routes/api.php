@@ -17,20 +17,29 @@ use App\Http\Controllers\Api\V1\TrustController;
 use App\Http\Controllers\Api\V1\UserAuthController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function () {
-    // GUEST
-    Route::apiResource('stations', StationController::class)->only(['index']);
-    Route::get('trips/buses', [TripController::class, 'buses']);
+/*
+| Rate limits (config/security.php, limiters in AppServiceProvider::configureRateLimiting):
+|   api-public 60/min per IP · api-read 120/min per user · api-write 30/min per user
+|   api-suggestions 10/hour per user · api-register 5/min per IP
+| Staff API tokens carry the "staff" ability; user tokens carry "user".
+*/
 
-    // Public routes for buses, trips and route nodes tracking (no auth needed)
-    Route::apiResource('buses', BusController::class)->only(['index', 'show']);
-    Route::get('trips', [TripController::class, 'index']);
-    Route::get('trips/{id}', [TripController::class, 'show']);
-    Route::get('routes/{route}/nodes', [RouteNodeController::class, 'index']);
+Route::prefix('v1')->group(function () {
+    // GUEST (public, rate-limited per IP)
+    Route::middleware('throttle:api-public')->group(function () {
+        Route::apiResource('stations', StationController::class)->only(['index']);
+        Route::get('trips/buses', [TripController::class, 'buses']);
+
+        // Public routes for buses, trips and route nodes tracking (no auth needed)
+        Route::apiResource('buses', BusController::class)->only(['index', 'show']);
+        Route::get('trips', [TripController::class, 'index']);
+        Route::get('trips/{id}', [TripController::class, 'show'])->whereNumber('id');
+        Route::get('routes/{route}/nodes', [RouteNodeController::class, 'index'])->whereNumber('route');
+    });
 
     // User Authentication Routes (Mobile - Phone + PIN)
     Route::prefix('user')->group(function () {
-        Route::post('/register', [UserAuthController::class, 'register']);
+        Route::post('/register', [UserAuthController::class, 'register'])->middleware('throttle:api-register');
         Route::post('/login', [UserAuthController::class, 'login'])->middleware('throttle:10,1,user-login');
 
         // Off until OTPs can be sent by SMS (config auth.pin_reset_otp_enabled)
@@ -40,7 +49,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/reset-pin', [UserAuthController::class, 'resetPin']);
         });
 
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::middleware(['auth:sanctum', 'throttle:api-read'])->group(function () {
             Route::post('/logout', [UserAuthController::class, 'logout']);
             Route::get('/me', [UserAuthController::class, 'getCurrentUser']);
         });
@@ -50,14 +59,14 @@ Route::prefix('v1')->group(function () {
     Route::prefix('staff')->group(function () {
         Route::post('/login', [StaffAuthController::class, 'login'])->middleware('throttle:10,1,staff-login');
 
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::middleware(['auth:sanctum', 'abilities:staff', 'throttle:api-read'])->group(function () {
             Route::post('/logout', [StaffAuthController::class, 'logout']);
             Route::get('/me', [StaffAuthController::class, 'getCurrentStaff']);
         });
     });
 
-    // Location Routes
-    Route::middleware(['auth:sanctum'])->group(function () {
+    // Signed-in reads (users and staff)
+    Route::middleware(['auth:sanctum', 'throttle:api-read'])->group(function () {
         Route::apiResource('states', StateController::class)->only(['index', 'show']);
         Route::apiResource('districts', DistrictController::class)->only(['index', 'show']);
         Route::apiResource('cities', CityController::class)->only(['index', 'show']);
@@ -68,9 +77,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('trips/active', [TripController::class, 'active']);
         Route::get('trips/today', [TripController::class, 'today']);
-        Route::get('trips/day/{dayIndex}', [TripController::class, 'byDay']);
+        Route::get('trips/day/{dayIndex}', [TripController::class, 'byDay'])->where('dayIndex', '[0-6]');
 
-        Route::apiResource('suggestions', SuggestionController::class)->only(['index', 'store', 'show', 'destroy']);
+        Route::apiResource('suggestions', SuggestionController::class)->only(['index', 'show']);
 
         Route::prefix('rewards')->group(function () {
             Route::get('points', [RewardController::class, 'getPoints']);
@@ -84,7 +93,14 @@ Route::prefix('v1')->group(function () {
         });
     });
 
-    Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
+    // User writes: suggestions (extra hourly cap on new ones)
+    Route::middleware(['auth:sanctum', 'throttle:api-write'])->group(function () {
+        Route::post('suggestions', [SuggestionController::class, 'store'])->middleware('throttle:api-suggestions')->name('suggestions.store');
+        Route::delete('suggestions/{suggestion}', [SuggestionController::class, 'destroy'])->name('suggestions.destroy');
+    });
+
+    // Staff writes (role checks only pass for active Staff with a "staff" token)
+    Route::middleware(['auth:sanctum', 'role:admin,staff', 'throttle:api-write'])->group(function () {
         Route::apiResource('states', StateController::class)->except(['index', 'show']);
         Route::apiResource('districts', DistrictController::class)->except(['index', 'show']);
         Route::apiResource('cities', CityController::class)->except(['index', 'show']);

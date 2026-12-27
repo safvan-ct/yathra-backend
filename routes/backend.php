@@ -4,6 +4,7 @@ use App\Http\Controllers\Backend\ActivityLogController;
 use App\Http\Controllers\Backend\Auth\LoginController;
 use App\Http\Controllers\Backend\BusController;
 use App\Http\Controllers\Backend\DashboardController;
+use App\Http\Controllers\Backend\MonitoringController;
 use App\Http\Controllers\Backend\OperatorController;
 use App\Http\Controllers\Backend\PermissionController;
 use App\Http\Controllers\Backend\ProfileController;
@@ -19,7 +20,7 @@ Route::get('login', [LoginController::class, 'create'])->name('login');
 
 Route::prefix('backend')->name('backend.')->group(function () {
     Route::get('login', [LoginController::class, 'create'])->name('login');
-    Route::post('login', [LoginController::class, 'store']);
+    Route::post('login', [LoginController::class, 'store'])->middleware('throttle:panel-login');
 });
 
 Route::get('/backend/dashboard', [DashboardController::class, 'index'])->middleware(['auth:staff'])->name('backend.dashboard');
@@ -143,4 +144,9 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
         Route::get('/datatable', [ActivityLogController::class, 'datatable'])->name('datatable');
         Route::get('/{id}', [ActivityLogController::class, 'show'])->name('show');
     });
+});
+
+// System Health (API performance, security events, database, usage) - admin role only
+Route::prefix('backend/monitoring')->name('backend.monitoring.')->middleware(['auth:staff', 'role:admin'])->group(function () {
+    Route::get('/', [MonitoringController::class, 'index'])->name('index');
 });

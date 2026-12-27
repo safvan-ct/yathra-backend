@@ -176,6 +176,16 @@
                             <span class="pc-mtext">Activity Logs</span>
                         </a>
                     </li>
+
+                    @if (auth('staff')->user()?->hasRole('admin'))
+                        <li
+                            class="pc-item {{ Str::is('backend.monitoring.*', Route::currentRouteName()) ? 'active' : '' }}">
+                            <a href="{{ route('backend.monitoring.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-activity-heartbeat"></i></span>
+                                <span class="pc-mtext">System Health</span>
+                            </a>
+                        </li>
+                    @endif
                 </ul>
             </div>
         </div>

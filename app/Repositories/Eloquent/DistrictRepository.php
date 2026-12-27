@@ -11,9 +11,10 @@ class DistrictRepository implements DistrictRepositoryInterface
         $query = District::with('state');
 
         if (! empty($filters['search'])) {
-            $query->where('name', 'like', '%' . $filters['search'] . '%')
-                ->orWhere('local_name', 'like', '%' . $filters['search'] . '%')
-                ->orWhere('code', 'like', '%' . $filters['search'] . '%');
+            $search = is_scalar($filters['search']) ? (string) $filters['search'] : '';
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
+                ->orWhere('local_name', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%"));
         }
 
         if (! empty($filters['state_id'])) {

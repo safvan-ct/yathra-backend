@@ -16,7 +16,7 @@ class StateController
 
     public function index(Request $request): JsonResponse
     {
-        $states = $this->stateService->list($request->only(['search', 'active']), $request->input('per_page', 15));
+        $states = $this->stateService->list($request->only(['search', 'active']), $request->perPage());
         return ApiResponse::success(StateResource::collection($states), 'States retrieved', 200);
     }
 

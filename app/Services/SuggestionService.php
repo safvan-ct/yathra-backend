@@ -246,7 +246,10 @@ class SuggestionService
 
                 app(TransitRouteService::class)->update($suggestion->suggestable_id, $routeData);
             } else {
-                $modelClass::where('id', $suggestion->suggestable_id)->update($suggestion->proposed_data);
+                // proposed_data comes from a user: only write the model's fillable columns
+                // (a query-builder update would otherwise bypass $fillable).
+                $allowed = array_intersect_key($suggestion->proposed_data, array_flip((new $modelClass)->getFillable()));
+                $modelClass::where('id', $suggestion->suggestable_id)->update($allowed);
             }
             $activityType = RewardActivityType::Update;
         } else {
