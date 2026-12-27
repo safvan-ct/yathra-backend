@@ -139,8 +139,10 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     Route::prefix('suggestions')->name('suggestions.')->group(function () {
         Route::get('/', [SuggestionController::class, 'index'])->name('index');
         Route::get('/list', [SuggestionController::class, 'getList'])->name('list');
-        Route::get('/{id}', [SuggestionController::class, 'show'])->name('show');
-        Route::post('/{id}/review', [SuggestionController::class, 'review'])->name('review');
+        Route::post('/bulk-review', [SuggestionController::class, 'bulkReview'])->name('bulk-review');
+        Route::get('/{id}', [SuggestionController::class, 'show'])->whereNumber('id')->name('show');
+        Route::post('/{id}/review', [SuggestionController::class, 'review'])->whereNumber('id')->name('review');
+        Route::get('/{id}/phone', [SuggestionController::class, 'phone'])->whereNumber('id')->name('phone');
     });
 
     // Activity Log Routes

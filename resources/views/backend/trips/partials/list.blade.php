@@ -9,8 +9,7 @@
                 <p class="y-section-sub mb-0" id="tripSummary"
                     data-count="{{ $summary['count'] }}">
                     @if ($summary['count'])
-                        {{ $summary['count'] }} {{ Str::plural('trip', $summary['count']) }} · {{ $summary['onRoad'] }} on the road ·
-                        first {{ $summary['first'] }} · last {{ $summary['last'] }}
+                        {{ $summary['count'] }} {{ Str::plural('trip', $summary['count']) }} · {{ $summary['onRoad'] }} on the road · first {{ $summary['first'] }} · last {{ $summary['last'] }}
                     @else
                         No trips yet.
                     @endif

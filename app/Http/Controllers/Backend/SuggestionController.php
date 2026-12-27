@@ -9,16 +9,28 @@ use App\Models\District;
 use App\Models\RouteNode;
 use App\Models\State;
 use App\Models\Station;
+use App\Models\Suggestion;
 use App\Models\TransitRoute;
 use App\Models\Trip;
 use App\Repositories\Interfaces\SuggestionRepositoryInterface;
+use App\Services\ActivityLogService;
 use App\Services\SuggestionService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class SuggestionController extends Controller
 {
+    /** Queue filters (list, and review so it can say which item comes next). */
+    protected const FILTER_RULES = [
+        'status' => 'nullable|in:Pending,Approved,Rejected,Flagged',
+        'type'   => 'nullable|in:Bus,Stop,Route,Trip,Route Stop',
+        'sort'   => 'nullable|in:oldest,newest',
+        'search' => 'nullable|string|max:100',
+    ];
+
     public function __construct(
         protected SuggestionRepositoryInterface $suggestionRepository,
         protected SuggestionService $suggestionService
@@ -29,15 +41,27 @@ class SuggestionController extends Controller
         return view('backend.suggestions.index');
     }
 
+    /** The live queue: one page (30 rows) of HTML plus the cursor for the next page and the tab counts. */
     public function getList(Request $request)
     {
-        $status  = $request->get('status', SuggestionStatus::Pending->value);
-        $search  = $request->get('search');
-        $filters = ['status' => $status, 'search' => $search];
+        $request->validate([
+            'cursor' => 'nullable|string|max:500',
+            ...self::FILTER_RULES,
+        ]);
 
-        $suggestions = $this->suggestionRepository->paginate($filters, 15, true);
+        $filters = $this->queueFilters($request);
+        $page    = $this->suggestionRepository->queue($filters, 30, $request->input('cursor'));
+        $counts  = $this->suggestionRepository->statusCounts($filters);
 
-        return view('backend.suggestions.partials.list_card', compact('suggestions'))->render();
+        return response()->json([
+            'html'        => view('backend.suggestions.partials.list_card', [
+                'suggestions' => $page->items(),
+                'status'      => $filters['status'],
+            ])->render(),
+            'next_cursor' => $page->nextCursor()?->encode(),
+            'counts'      => $counts,
+            'total'       => $counts[$filters['status']] ?? 0,
+        ]);
     }
 
     public function show($id)
@@ -45,7 +69,7 @@ class SuggestionController extends Controller
         $suggestion = $this->suggestionRepository->find($id);
 
         if (! $suggestion) {
-            return response()->json(['error' => 'Suggestion not found'], 404);
+            return response('<div class="card y-sg-detail-empty"><div class="y-sg-empty"><i class="ti ti-search"></i><p class="mb-0">This suggestion no longer exists.</p></div></div>', 404);
         }
 
         $similarItems = collect();
@@ -58,9 +82,15 @@ class SuggestionController extends Controller
             $name   = $suggestion->proposed_data['bus_name'] ?? '';
             $number = $suggestion->proposed_data['bus_number'] ?? '';
 
-            if (! empty($name) || ! empty($number)) {
-                $similarItems = Bus::where('bus_name', 'LIKE', '%' . $name . '%')
-                    ->orWhere('bus_number', 'LIKE', '%' . $number . '%')
+            if (filled($name) || filled($number)) {
+                $similarItems = Bus::where(function ($q) use ($name, $number) {
+                    if (filled($name)) {
+                        $q->orWhere('bus_name', 'LIKE', $this->like($name));
+                    }
+                    if (filled($number)) {
+                        $q->orWhere('bus_number', 'LIKE', $this->like($number));
+                    }
+                })
                     ->take(5)->get()
                     ->map(fn($item) => ['primary' => $item->bus_name, 'secondary' => $item->bus_number]);
 
@@ -80,9 +110,15 @@ class SuggestionController extends Controller
             $name = $suggestion->proposed_data['name'] ?? '';
             $code = $suggestion->proposed_data['code'] ?? '';
 
-            if (! empty($name) || ! empty($code)) {
-                $similarItems = \App\Models\Station::where('name', 'LIKE', '%' . $name . '%')
-                    ->orWhere('code', 'LIKE', '%' . $code . '%')
+            if (filled($name) || filled($code)) {
+                $similarItems = Station::where(function ($q) use ($name, $code) {
+                    if (filled($name)) {
+                        $q->orWhere('name', 'LIKE', $this->like($name));
+                    }
+                    if (filled($code)) {
+                        $q->orWhere('code', 'LIKE', $this->like($code));
+                    }
+                })
                     ->take(5)->get()
                     ->map(fn($item) => ['primary' => $item->name, 'secondary' => $item->local_name ?? $item->code]);
 
@@ -198,24 +234,140 @@ class SuggestionController extends Controller
             }
         }
 
-        return view('backend.suggestions.partials.detail_card', compact('suggestion', 'similarItems', 'icon', 'title', 'metadata'))->render();
+        // Duplicates only matter before a decision; once approved the "duplicate" is the record it created.
+        if ($suggestion->status !== SuggestionStatus::Pending) {
+            $similarItems = collect();
+        }
+
+        $suggestion->loadMissing('admin:id,name');
+        $created = $this->createdRecord($suggestion);
+
+        return view('backend.suggestions.partials.detail_card', compact('suggestion', 'similarItems', 'icon', 'title', 'metadata', 'created'))->render();
+    }
+
+    /** The user's full phone number, shown on request. Every reveal is written to the activity log. */
+    public function phone(int $id)
+    {
+        $suggestion = Suggestion::with('user:id,phone')->find($id);
+        if (! $suggestion || ! $suggestion->user) {
+            return response()->json(['message' => 'Suggestion not found.'], 404);
+        }
+
+        app(ActivityLogService::class)->log('viewed_phone', Suggestion::class, $suggestion->id, []);
+
+        return response()->json(['phone' => $suggestion->user->phone]);
+    }
+
+    /** What an approval created: ['label' => …, 'url' => …], or null. */
+    protected function createdRecord(Suggestion $suggestion): ?array
+    {
+        if ($suggestion->status !== SuggestionStatus::Approved || ! $suggestion->suggestable_id) {
+            return null;
+        }
+
+        $id = (int) $suggestion->suggestable_id;
+
+        return match ($suggestion->suggestable_type) {
+            Bus::class => ($bus = Bus::find($id))
+                ? ['label' => "Bus {$bus->bus_name} ({$bus->bus_number})", 'url' => route('backend.trips.index', ['bus_id' => $bus->id])]
+                : null,
+            Station::class => ($station = Station::find($id))
+                ? ['label' => "Stop {$station->name}", 'url' => route('backend.stations.index')]
+                : null,
+            TransitRoute::class => ($route = TransitRoute::with(['origin:id,name', 'destination:id,name'])->find($id))
+                ? ['label' => 'Route ' . ($route->origin->name ?? '?') . ' → ' . ($route->destination->name ?? '?'), 'url' => route('backend.transit-routes.edit', $id)]
+                : null,
+            RouteNode::class => ($node = RouteNode::with('station:id,name')->find($id))
+                ? ['label' => 'Stop ' . ($node->station->name ?? "#{$id}") . ' on the route', 'url' => route('backend.transit-routes.edit', $node->route_id)]
+                : null,
+            Trip::class => ($trip = Trip::find($id))
+                ? ['label' => "Trip at " . Carbon::parse($trip->departure_time)->format('H:i'), 'url' => route('backend.trips.index', ['bus_id' => $trip->bus_id])]
+                : null,
+            default => null,
+        };
     }
 
     public function review(Request $request, $id)
     {
         $request->validate([
             'status'      => 'required|in:Approved,Rejected,Flagged',
-            'review_note' => 'nullable|string',
+            'review_note' => 'nullable|string|max:1000',
+            'queue'       => 'nullable|array',
+            ...$this->prefixed('queue.', self::FILTER_RULES),
         ]);
 
         $status  = SuggestionStatus::tryFrom($request->status);
         $adminId = auth('staff')->id();
 
         try {
-            $this->suggestionService->reviewSuggestion($id, $status, $adminId, $request->review_note);
-            return response()->json(['message' => 'Suggestion ' . strtolower($status->value) . ' successfully.']);
+            $this->suggestionService->reviewSuggestion((int) $id, $status, $adminId, $request->review_note);
         } catch (Exception $e) {
             return response()->json(['message' => $e->getMessage()], 400);
+        } finally {
+            Cache::forget('backend:pending-suggestions');
         }
+
+        return response()->json([
+            'message' => 'Suggestion ' . strtolower($status->value) . '.',
+            'next_id' => $this->suggestionRepository->nextInQueue($this->queueFilters($request, 'queue.'), (int) $id),
+        ]);
+    }
+
+    /** Reject or flag up to 100 pending suggestions at once. Approve stays one by one (it writes real data). */
+    public function bulkReview(Request $request)
+    {
+        $request->validate([
+            'ids'         => 'required|array|min:1|max:100',
+            'ids.*'       => 'integer|distinct',
+            'status'      => 'required|in:Rejected,Flagged',
+            'review_note' => 'nullable|string|max:1000',
+        ]);
+
+        $status  = SuggestionStatus::from($request->status);
+        $adminId = auth('staff')->id();
+        $done    = 0;
+        $skipped = [];
+
+        foreach ($request->ids as $id) {
+            try {
+                // Each one is its own locked transaction, so a processed item is skipped, never done twice.
+                $this->suggestionService->reviewSuggestion((int) $id, $status, $adminId, $request->review_note);
+                $done++;
+            } catch (Exception $e) {
+                $skipped[] = ['id' => (int) $id, 'reason' => $e->getMessage()];
+            }
+        }
+
+        Cache::forget('backend:pending-suggestions');
+
+        $message = $done . ' ' . Str::plural('suggestion', $done) . ' ' . strtolower($status->value) . '.';
+        if ($skipped) {
+            $message .= ' ' . count($skipped) . ' skipped (already processed or not found).';
+        }
+
+        return response()->json(['message' => $message, 'done' => $done, 'skipped' => $skipped]);
+    }
+
+    /** Filters from the request (optionally under a prefix such as "queue."): known keys only, scalars only. */
+    protected function queueFilters(Request $request, string $prefix = ''): array
+    {
+        $filters = [];
+        foreach (array_keys(self::FILTER_RULES) as $key) {
+            $value         = $request->input($prefix . $key);
+            $filters[$key] = is_scalar($value) && $value !== '' ? (string) $value : null;
+        }
+        $filters['status'] ??= SuggestionStatus::Pending->value;
+
+        return $filters;
+    }
+
+    protected function prefixed(string $prefix, array $rules): array
+    {
+        return collect($rules)->mapWithKeys(fn ($rule, $key) => [$prefix . $key => $rule])->all();
+    }
+
+    protected function like(string $term): string
+    {
+        return '%' . addcslashes($term, '%_\\') . '%';
     }
 }

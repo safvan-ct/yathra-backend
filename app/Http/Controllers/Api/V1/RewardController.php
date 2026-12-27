@@ -1,10 +1,12 @@
 <?php
+
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\LeaderboardResource;
 use App\Http\Resources\RewardResource;
+use App\Models\User;
 use App\Repositories\Interfaces\RewardRepositoryInterface;
 use App\Services\RewardService;
 use App\Services\SuggestionService;
@@ -22,7 +24,7 @@ class RewardController extends Controller
     {
         $this->suggestionService->validateUser($request);
 
-        $userId      = $request->user()->id;
+        $userId = $request->user()->id;
         $totalPoints = $this->rewardService->getTotalPoints($userId);
 
         return ApiResponse::success(['total_points' => $totalPoints]);
@@ -32,7 +34,7 @@ class RewardController extends Controller
     {
         $this->suggestionService->validateUser($request);
 
-        $userId  = $request->user()->id;
+        $userId = $request->user()->id;
         $perPage = $request->perPage();
 
         $rewards = $this->rewardRepository->getUserRewards($userId, $perPage);
@@ -42,12 +44,12 @@ class RewardController extends Controller
 
     public function leaderboard(Request $request)
     {
-        $user   = $request->user();
-        $userId = $user instanceof \App\Models\User  ? $user->id : null;
+        $user = $request->user();
+        $userId = $user instanceof User ? $user->id : null;
 
-        $limit = $request->input('limit', 50);
-        $users = $this->rewardRepository->getLeaderboard($limit, $userId);
+        $limit = max(1, min(50, (int) $request->query('limit', 20)));
+        $board = $this->rewardRepository->getLeaderboard($limit, $userId);
 
-        return ApiResponse::success(LeaderboardResource::collection($users));
+        return ApiResponse::success(LeaderboardResource::board($board['top'], $board['me']));
     }
 }

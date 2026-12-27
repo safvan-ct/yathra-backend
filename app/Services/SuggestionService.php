@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Enums\RewardActivityType;
@@ -27,146 +28,200 @@ class SuggestionService
         protected TrustService $trustService
     ) {}
 
+    /**
+     * The only proposed_data keys kept per request type (the app form's fields).
+     * Anything else a client sends (is_active, parent_id, nodes, …) is dropped.
+     */
+    public const ALLOWED_KEYS = [
+        'Bus' => ['bus_name', 'bus_number', 'bus_color', 'bus_category', 'operator_type'],
+        'Station' => ['state_id', 'district_id', 'city_id', 'name', 'local_name', 'type'],
+        'Route' => ['origin_id', 'destination_id', 'path_signature', 'distance'],
+        'Trip' => ['bus_id', 'route_id', 'departure_time', 'arrival_time', 'days_of_week'],
+        'Stop' => ['route_id', 'before_node_id', 'station_id', 'distance_from_origin'],
+    ];
+
+    protected const INT_KEYS = ['state_id', 'district_id', 'city_id', 'origin_id', 'destination_id', 'bus_id', 'route_id', 'before_node_id', 'station_id'];
+
+    /** Suggestions in these states block an identical new one (a rejected one does not). */
+    protected const OPEN_STATUSES = ['Pending', 'Approved'];
+
+    /**
+     * Save a user's suggestion of a NEW entry as Pending. Input comes from StoreSuggestionRequest.
+     * The type is always new_entry and no existing record can be targeted.
+     */
     public function submitSuggestion(array $data): Suggestion
     {
-        $user = User::find($data['user_id']);
-
-        if (! $user || ! ($user instanceof User)) {
+        $user = User::find($data['user_id'] ?? null);
+        if (! $user) {
             throw new UnauthorizedException('Unauthorized');
         }
 
-        $data['suggestable_type'] = $data['suggestable_type'] == 'Stop' ? 'RouteNode' : $data['suggestable_type'];
-        $modelClass               = $data['suggestable_type'] ? $this->getModelClass($data['suggestable_type']) : null;
+        $requestType = $data['suggestable_type'];
+        $proposed = $this->cleanProposedData($requestType, $data['proposed_data'] ?? []);
 
-        $data['type ']            = SuggestionType::NewEntry->value;
-        $data['proposed_for']     = $data['suggestable_type'] === 'RouteNode' ? 'Route Stop' : ($data['suggestable_type'] === 'Station' ? 'Stop' : $data['suggestable_type']);
-        $data['suggestable_type'] = $modelClass;
+        $modelType = $requestType === 'Stop' ? 'RouteNode' : $requestType;
+        $modelClass = $this->getModelClass($modelType);
+        if (! $modelClass) {
+            throw ValidationException::withMessages(['suggestable_type' => ['Unknown suggestion type.']]);
+        }
 
-        $safeguardedEntities = [\App\Models\TransitRoute::class, \App\Models\RouteNode::class];
-        // $isAutoApprovable    = $user && $user->trust_level === 'high' && ! in_array($modelClass, $safeguardedEntities);
-        $isAutoApprovable = false;
+        $proposedFor = match ($requestType) {
+            'Stop' => 'Route Stop',
+            'Station' => 'Stop',
+            default => $requestType,
+        };
 
-        $data['status'] = $isAutoApprovable ? SuggestionStatus::Approved->value : SuggestionStatus::Pending->value;
-        $exists         = false;
+        $duplicate = Suggestion::query()->where('proposed_for', $proposedFor)->whereIn('status', self::OPEN_STATUSES);
 
-        if ($data['proposed_for'] === 'Bus') {
-            $busService                               = app(BusService::class);
-            $data['proposed_data']['bus_number_code'] = $busService->normalizeBusNumber($data['proposed_data']['bus_number'] ?? '');
-            $data['proposed_data']['bus_number']      = $busService->formatBusNumber($data['proposed_data']['bus_number'] ?? '');
-            $data['proposed_data']['operator_id']     = Operator::where('type', $data['proposed_data']['operator_type'])->first()?->id;
+        switch ($requestType) {
+            case 'Bus':
+                $busService = app(BusService::class);
+                $proposed['bus_number_code'] = $busService->normalizeBusNumber($proposed['bus_number']);
+                $proposed['bus_number'] = $busService->formatBusNumber($proposed['bus_number']);
+                $proposed['operator_id'] = Operator::where('type', $proposed['operator_type'])->where('is_active', true)->value('id');
 
-            $exists = Suggestion::where('proposed_data->bus_number', $data['proposed_data']['bus_number'])->exists();
-        } elseif ($data['proposed_for'] === 'Stop') {
-            $data['proposed_data']['code'] = strtoupper(str_replace(' ', '_', $data['proposed_data']['name'] ?? ''));
+                $duplicate->where('proposed_data->bus_number_code', $proposed['bus_number_code']);
+                break;
 
-            $exists = Suggestion::where('proposed_data->name', $data['proposed_data']['name'])
-                ->where('proposed_data->city_id', $data['proposed_data']['city_id'])
-                ->exists();
-        } elseif ($data['proposed_for'] === 'Route') {
-            $origin      = Station::find($data['proposed_data']['origin_id']);
-            $destination = Station::find($data['proposed_data']['destination_id']);
+            case 'Station':
+                $proposed['name'] = ucwords(strtolower($proposed['name']));
 
-            $data['proposed_data']['origin_name']      = $origin->name;
-            $data['proposed_data']['destination_name'] = $destination->name;
+                $duplicate->where('proposed_data->city_id', $proposed['city_id'])->where('proposed_data->name', $proposed['name']);
+                break;
 
-            $exists = Suggestion::where('proposed_data->origin_id', $data['proposed_data']['origin_id'])
-                ->where('proposed_data->destination_id', $data['proposed_data']['destination_id'])
-                ->where('proposed_data->path_signature', $data['proposed_data']['path_signature'])
-                ->exists();
-        } elseif ($data['proposed_for'] === 'Trip') {
-            $bus   = Bus::find($data['proposed_data']['bus_id']);
-            $route = TransitRoute::with([
-                'origin'      => fn($q)      => $q->select('id', 'name'),
-                'destination' => fn($q) => $q->select('id', 'name'),
-            ])->find($data['proposed_data']['route_id']);
+            case 'Route':
+                $proposed['path_signature'] = app(TransitRouteService::class)->normalizeSignature($proposed['path_signature']);
+                $proposed['origin_name'] = Station::whereKey($proposed['origin_id'])->value('name');
+                $proposed['destination_name'] = Station::whereKey($proposed['destination_id'])->value('name');
 
-            $routeName = "{$route->origin->name} - {$route->destination->name} ({$route->path_signature})";
+                $duplicate->where('proposed_data->origin_id', $proposed['origin_id'])
+                    ->where('proposed_data->destination_id', $proposed['destination_id'])
+                    ->where('proposed_data->path_signature', $proposed['path_signature']);
+                break;
 
-            $data['proposed_data']['bus_name']   = "{$bus->bus_name} - {$bus->bus_number}";
-            $data['proposed_data']['route_name'] = $routeName;
+            case 'Trip':
+                $bus = Bus::find($proposed['bus_id']);
+                $route = TransitRoute::with(['origin:id,name', 'destination:id,name'])->find($proposed['route_id']);
 
-            $exists = Suggestion::where('proposed_data->bus_id', $data['proposed_data']['bus_id'])
-                ->where('proposed_data->route_id', $data['proposed_data']['route_id'])
-                ->where('proposed_data->departure_time', $data['proposed_data']['departure_time'])
-                ->where('proposed_data->arrival_time', $data['proposed_data']['arrival_time'])
-                ->exists();
-        } elseif ($data['proposed_for'] === 'Route Stop') {
-            $route     = TransitRoute::find($data['proposed_data']['route_id']);
-            $routeStop = RouteNode::with(['station' => fn($q) => $q->select('id', 'name')])->find($data['proposed_data']['before_node_id']);
-            $station   = Station::find($data['proposed_data']['station_id']);
+                $proposed['bus_name'] = "{$bus->bus_name} - {$bus->bus_number}";
+                $proposed['route_name'] = "{$route->origin?->name} - {$route->destination?->name} ({$route->path_signature})";
 
-            $routeName     = "{$route->origin->name} - {$route->destination->name} ({$route->path_signature})";
-            $routeStopName = $routeStop ? "{$routeStop->station->name}, (Sequence: {$routeStop->stop_sequence}), (Distance:                 {$routeStop->distance_from_origin}Km)" : 'N/A';
-            $stopName      = "{$station->name} ({$data['proposed_data']['distance_from_origin']}Km)";
+                $duplicate->where('proposed_data->bus_id', $proposed['bus_id'])
+                    ->where('proposed_data->route_id', $proposed['route_id'])
+                    ->where('proposed_data->departure_time', $proposed['departure_time']);
+                break;
 
-            $data['proposed_data']['route_name']      = $routeName;
-            $data['proposed_data']['route_stop_name'] = $routeStopName;
-            $data['proposed_data']['stop_name']       = $stopName;
-            $data['proposed_data']['stop_sequence']   = $routeStop->stop_sequence + 1;
+            case 'Stop':
+                $route = TransitRoute::with(['origin:id,name', 'destination:id,name'])->find($proposed['route_id']);
+                $before = RouteNode::with('station:id,name')->find($proposed['before_node_id']);
+                $station = Station::find($proposed['station_id']);
 
-            // KM & Sequence Validation
-            $existingNodes    = RouteNode::where('route_id', $route->id)->orderBy('stop_sequence')->get();
-            $newNodes         = [];
-            $proposedSequence = $data['proposed_data']['stop_sequence'];
+                $proposed['route_name'] = "{$route->origin?->name} - {$route->destination?->name} ({$route->path_signature})";
+                $proposed['route_stop_name'] = "{$before->station?->name}, (Sequence: {$before->stop_sequence}), (Distance: {$before->distance_from_origin}Km)";
+                $proposed['stop_name'] = "{$station->name} ({$proposed['distance_from_origin']}Km)";
+                $proposed['stop_sequence'] = $before->stop_sequence + 1;
 
-            foreach ($existingNodes as $node) {
-                $newNodes[] = [
-                    'station_id'           => $node->station_id,
-                    'stop_sequence'        => $node->stop_sequence >= $proposedSequence ? $node->stop_sequence + 1 : $node->stop_sequence,
-                    'distance_from_origin' => $node->distance_from_origin,
-                    'is_active'            => $node->is_active,
-                ];
+                // Check the new stop fits between its neighbours (same check as on approval).
+                $this->buildNodesWithStop($route, $proposed);
+
+                $duplicate->where('proposed_data->route_id', $proposed['route_id'])
+                    ->where('proposed_data->station_id', $proposed['station_id']);
+                break;
+        }
+
+        if ($duplicate->exists()) {
+            throw ValidationException::withMessages(['proposed_data' => ['Someone has already suggested this. It is waiting for review or already added.']]);
+        }
+
+        return $this->suggestionRepository->create([
+            'user_id' => $user->id,
+            'suggestable_type' => $modelClass,
+            'suggestable_id' => null,
+            'type' => SuggestionType::NewEntry->value,
+            'proposed_for' => $proposedFor,
+            'proposed_data' => $proposed,
+            'status' => SuggestionStatus::Pending->value,
+        ]);
+    }
+
+    /** Keep only the allowed keys for the type and cast ids to int. */
+    protected function cleanProposedData(string $requestType, array $data): array
+    {
+        $clean = array_intersect_key($data, array_flip(self::ALLOWED_KEYS[$requestType] ?? []));
+
+        foreach (self::INT_KEYS as $key) {
+            if (array_key_exists($key, $clean)) {
+                $clean[$key] = (int) $clean[$key];
             }
-            $newNodes[] = [
-                'station_id'           => $data['proposed_data']['station_id'],
-                'stop_sequence'        => $proposedSequence,
-                'distance_from_origin' => $data['proposed_data']['distance_from_origin'],
-                'is_active'            => true,
+        }
+
+        foreach (['distance', 'distance_from_origin'] as $key) {
+            if (array_key_exists($key, $clean)) {
+                $clean[$key] = round((float) $clean[$key], 2);
+            }
+        }
+
+        if (isset($clean['days_of_week'])) {
+            $clean['days_of_week'] = array_map(fn ($d) => (int) (bool) $d, array_values($clean['days_of_week']));
+        }
+
+        return $clean;
+    }
+
+    /**
+     * The route's current stops with the suggested stop inserted after `before_node_id`,
+     * validated by TransitRouteService::validateNodePayload (throws a 422 if it doesn't fit).
+     */
+    protected function buildNodesWithStop(TransitRoute $route, array $proposed): array
+    {
+        $before = RouteNode::where('route_id', $route->id)->find($proposed['before_node_id']);
+        if (! $before) {
+            throw ValidationException::withMessages(['before_node_id' => ['The stop it comes after is no longer on this route.']]);
+        }
+
+        $sequence = $before->stop_sequence + 1;
+        $nodes = [];
+
+        foreach (RouteNode::where('route_id', $route->id)->orderBy('stop_sequence')->get() as $node) {
+            $nodes[] = [
+                'id' => $node->id,
+                'station_id' => $node->station_id,
+                'stop_sequence' => $node->stop_sequence >= $sequence ? $node->stop_sequence + 1 : $node->stop_sequence,
+                'distance_from_origin' => $node->distance_from_origin,
+                'is_active' => $node->is_active,
             ];
-
-            app(TransitRouteService::class)->validateNodePayload($route->origin_id, $route->destination_id, $newNodes);
-
-            $exists = Suggestion::where('proposed_data->route_id', $data['proposed_data']['route_id'])
-                ->where('proposed_data->station_id', $data['proposed_data']['station_id'])
-                ->exists();
         }
 
-        if ($exists) {
-            throw ValidationException::withMessages(['proposed_data' => ['An identical suggestion already exists.']]);
-        }
+        $nodes[] = [
+            'station_id' => (int) $proposed['station_id'],
+            'stop_sequence' => $sequence,
+            'distance_from_origin' => $proposed['distance_from_origin'],
+            'is_active' => true,
+        ];
 
-        if ($isAutoApprovable) {
-            DB::beginTransaction();
+        app(TransitRouteService::class)->validateNodePayload($route->origin_id, $route->destination_id, $nodes);
 
-            try {
-                $suggestion = $this->suggestionRepository->create($data);
-                $this->handleApproval($suggestion);
-                DB::commit();
-                return $suggestion;
-            } catch (Exception $e) {
-                DB::rollBack();
-                throw clone $e;
-            }
-        }
-
-        return $this->suggestionRepository->create($data);
+        return $nodes;
     }
 
     public function reviewSuggestion(int $suggestionId, SuggestionStatus $status, int $adminId, ?string $reviewNote = null): Suggestion
     {
-        $suggestion = $this->suggestionRepository->find($suggestionId);
-        if (! $suggestion) {
-            throw new Exception("Suggestion not found.");
+        if ($status === SuggestionStatus::Pending) {
+            throw ValidationException::withMessages(['status' => ['Choose Approved, Rejected or Flagged.']]);
         }
 
-        if ($suggestion->status !== SuggestionStatus::Pending) {
-            throw new Exception("Suggestion is already processed.");
-        }
+        return DB::transaction(function () use ($suggestionId, $status, $adminId, $reviewNote) {
+            // Lock the row so two reviewers can't process the same suggestion at once.
+            $suggestion = Suggestion::whereKey($suggestionId)->lockForUpdate()->first();
+            if (! $suggestion) {
+                throw new Exception('Suggestion not found.');
+            }
 
-        DB::beginTransaction();
-        try {
-            $this->suggestionRepository->update($suggestion->id, ['status' => $status->value, 'admin_id' => $adminId, 'review_note' => $reviewNote]);
-            $suggestion->refresh();
+            if ($suggestion->status !== SuggestionStatus::Pending) {
+                throw new Exception('Suggestion is already processed.');
+            }
+
+            $suggestion->update(['status' => $status->value, 'admin_id' => $adminId, 'review_note' => $reviewNote]);
 
             if ($status === SuggestionStatus::Approved) {
                 $this->handleApproval($suggestion);
@@ -176,97 +231,124 @@ class SuggestionService
                 $this->trustService->onSuggestionFlagged($suggestion->user);
             }
 
-            DB::commit();
-
-            return $suggestion;
-        } catch (Exception $e) {
-            DB::rollBack();
-            throw $e;
-        }
+            return $suggestion->fresh(['user', 'reward']);
+        });
     }
 
+    /**
+     * Create the suggested record from the stored, already-cleaned proposed_data.
+     * Each type writes only explicit columns and goes through its service's checks.
+     */
     protected function handleApproval(Suggestion $suggestion): void
     {
         $modelClass = $suggestion->suggestable_type;
-        if (! $suggestion->suggestable_type) {
-            throw new Exception("Invalid suggestable type.");
+        $data = $suggestion->proposed_data ?? [];
+
+        if ($suggestion->type !== SuggestionType::NewEntry) {
+            throw ValidationException::withMessages(['type' => ['Only suggestions of new entries can be approved.']]);
         }
 
-        $typeEnum = $suggestion->type; // App\Enums\SuggestionType
-
-        if ($typeEnum === SuggestionType::NewEntry) {
-            if ($modelClass === TransitRoute::class) {
-                $routeData            = $suggestion->proposed_data;
-                $routeData['variant'] = $routeData['path_signature'] ?? 'DIRECT';
-                $routeData['nodes']   = $routeData['nodes'] ?? [];
-
-                if (empty($routeData['nodes'])) {
-                    $routeData['nodes'] = [
-                        [
-                            'station_id'           => $routeData['origin_id'],
-                            'stop_sequence'        => 1,
-                            'distance_from_origin' => 0,
-                            'is_active'            => true,
-                        ],
-                        [
-                            'station_id'           => $routeData['destination_id'],
-                            'stop_sequence'        => 2,
-                            'distance_from_origin' => $routeData['distance'] ?? 0,
-                            'is_active'            => true,
-                        ],
-                    ];
+        switch ($modelClass) {
+            case Bus::class:
+                $busService = app(BusService::class);
+                $code = $busService->normalizeBusNumber($data['bus_number'] ?? '');
+                if (Bus::withTrashed()->where('bus_number_code', $code)->exists()) {
+                    throw ValidationException::withMessages(['bus_number' => ['A bus with this number already exists.']]);
                 }
 
-                app(TransitRouteService::class)->create($routeData);
-            } elseif ($modelClass === RouteNode::class) {
-                $nodeData = $suggestion->proposed_data;
+                $operatorId = Operator::whereKey($data['operator_id'] ?? 0)->where('is_active', true)->value('id')
+                    ?? Operator::where('type', $data['operator_type'] ?? '')->where('is_active', true)->value('id');
+                if (! $operatorId) {
+                    throw ValidationException::withMessages(['operator_id' => ['No active operator for this bus type.']]);
+                }
 
-                // Shift subsequent nodes to make room for the new one
-                RouteNode::where('route_id', (int) $nodeData['route_id'])
-                    ->where('stop_sequence', '>=', (int) $nodeData['stop_sequence'])
-                    ->increment('stop_sequence');
-
-                RouteNode::create([
-                    'route_id'             => (int) $nodeData['route_id'],
-                    'station_id'           => (int) $nodeData['station_id'],
-                    'stop_sequence'        => (int) $nodeData['stop_sequence'],
-                    'distance_from_origin' => $nodeData['distance_from_origin'],
-                    'is_active'            => true,
+                $created = $busService->create([
+                    'operator_id' => $operatorId,
+                    'bus_name' => $data['bus_name'],
+                    'bus_number' => $data['bus_number'],
+                    'category' => $data['bus_category'] ?? 'Ordinary',
+                    'bus_color' => $data['bus_color'] ?? 'Blue',
+                    'total_seats' => 40,
+                    'is_active' => true,
                 ]);
-            } elseif ($modelClass === Trip::class) {
-                app(TripService::class)->create($suggestion->proposed_data);
-            } else {
-                $modelClass::create($suggestion->proposed_data);
-            }
-            $activityType = RewardActivityType::NewEntry;
-        } elseif ($typeEnum === SuggestionType::Update) {
-            if ($modelClass === TransitRoute::class) {
-                $routeData            = $suggestion->proposed_data;
-                $routeData['variant'] = $routeData['path_signature'] ?? 'DIRECT';
+                break;
 
-                app(TransitRouteService::class)->update($suggestion->suggestable_id, $routeData);
-            } else {
-                // proposed_data comes from a user: only write the model's fillable columns
-                // (a query-builder update would otherwise bypass $fillable).
-                $allowed = array_intersect_key($suggestion->proposed_data, array_flip((new $modelClass)->getFillable()));
-                $modelClass::where('id', $suggestion->suggestable_id)->update($allowed);
-            }
-            $activityType = RewardActivityType::Update;
-        } else {
-            $activityType = RewardActivityType::Verification;
+            case Station::class:
+                $exists = Station::where('city_id', (int) $data['city_id'])->whereNull('parent_id')->where('name', $data['name'])->exists();
+                if ($exists) {
+                    throw ValidationException::withMessages(['name' => ['A stop with this name is already in this city.']]);
+                }
+
+                $created = Station::create([
+                    'city_id' => (int) $data['city_id'],
+                    'name' => $data['name'],
+                    'local_name' => $data['local_name'] ?? null,
+                    'type' => $data['type'] ?? 'Stop',
+                    'is_active' => true,
+                ]);
+                break;
+
+            case TransitRoute::class:
+                $created = app(TransitRouteService::class)->create([
+                    'origin_id' => (int) $data['origin_id'],
+                    'destination_id' => (int) $data['destination_id'],
+                    'variant' => $data['path_signature'] ?? 'DIRECT',
+                    'distance' => $data['distance'],
+                    'is_active' => true,
+                    'nodes' => [
+                        ['station_id' => (int) $data['origin_id'], 'stop_sequence' => 1, 'distance_from_origin' => 0, 'is_active' => true],
+                        ['station_id' => (int) $data['destination_id'], 'stop_sequence' => 2, 'distance_from_origin' => $data['distance'], 'is_active' => true],
+                    ],
+                ]);
+                break;
+
+            case RouteNode::class:
+                $route = TransitRoute::find((int) $data['route_id']);
+                if (! $route) {
+                    throw ValidationException::withMessages(['route_id' => ['This route no longer exists.']]);
+                }
+                if (RouteNode::where('route_id', $route->id)->where('station_id', (int) $data['station_id'])->exists()) {
+                    throw ValidationException::withMessages(['station_id' => ['This stop is already on the route.']]);
+                }
+
+                // Re-checked against the route as it is now, then written with the safe re-sequencing.
+                $nodes = $this->buildNodesWithStop($route, $data);
+                app(TransitRouteService::class)->syncNodes($route->id, $route->origin_id, $route->destination_id, $nodes);
+                $created = RouteNode::where('route_id', $route->id)->where('station_id', (int) $data['station_id'])->first();
+                break;
+
+            case Trip::class:
+                $created = app(TripService::class)->create([
+                    'bus_id' => (int) $data['bus_id'],
+                    'route_id' => (int) $data['route_id'],
+                    'departure_time' => $data['departure_time'],
+                    'arrival_time' => $data['arrival_time'],
+                    'days_of_week' => $data['days_of_week'],
+                    'status' => 'Active',
+                    'is_active' => true,
+                ]);
+                break;
+
+            default:
+                throw ValidationException::withMessages(['type' => ['Invalid suggestion type.']]);
         }
 
-        $this->rewardService->rewardUser($suggestion->user_id, $suggestion->id, $activityType);
-        $this->trustService->onSuggestionApproved($suggestion->user, $typeEnum);
+        // Remember what the approval made, so the admin can open it later.
+        if ($created?->getKey()) {
+            $suggestion->forceFill(['suggestable_id' => $created->getKey()])->save();
+        }
+
+        $this->rewardService->rewardUser($suggestion->user_id, $suggestion->id, RewardActivityType::NewEntry);
+        $this->trustService->onSuggestionApproved($suggestion->user, SuggestionType::NewEntry);
     }
 
     protected function getModelClass(string $type): ?string
     {
         $map = [
-            'Trip'      => Trip::class,
-            'Route'     => TransitRoute::class,
-            'Station'   => Station::class,
-            'Bus'       => Bus::class,
+            'Trip' => Trip::class,
+            'Route' => TransitRoute::class,
+            'Station' => Station::class,
+            'Bus' => Bus::class,
             'RouteNode' => RouteNode::class,
         ];
 

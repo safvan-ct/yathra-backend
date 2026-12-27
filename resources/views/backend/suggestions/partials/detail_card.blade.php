@@ -1,96 +1,88 @@
-<div class="card border-0 shadow-sm h-100 fade-in">
-    <div class="card-header bg-white border-bottom-0 py-4 d-flex justify-content-between align-items-center">
-        <div>
-            <h4 class="mb-1 fw-bold text-dark d-flex align-items-center flex-wrap gap-2">
-                Moderating {{ $suggestion->proposed_for }}
-                <span
-                    class="badge ms-2
-                    @if ($suggestion->status->value === 'Pending') bg-soft-warning text-warning border-warning
-                    @elseif($suggestion->status->value === 'Approved') bg-soft-success text-success border-success
-                    @elseif($suggestion->status->value === 'Rejected') bg-soft-danger text-danger border-danger
-                    @else bg-soft-secondary text-secondary border-secondary @endif
-                    border fw-bold p-1 px-2">
-                    {{ strtoupper($suggestion->status->value) }}
-                </span>
-            </h4>
+@php
+    $statusValue = $suggestion->status->value;
+    [$statusTone, $statusIcon] = [
+        'Pending' => ['y-tone-warn', 'ti-clock'],
+        'Approved' => ['y-tone-good', 'ti-circle-check'],
+        'Rejected' => ['y-tone-bad', 'ti-x'],
+        'Flagged' => ['y-tone-bad', 'ti-flag'],
+    ][$statusValue] ?? ['y-tone-info', 'ti-info-circle'];
+    $initials = collect(preg_split('/\s+/', trim($suggestion->user->name ?? 'U')))
+        ->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'U';
+@endphp
+<div class="card border-0 shadow-sm h-100 fade-in y-sg-detail" data-id="{{ $suggestion->id }}"
+    data-status="{{ $statusValue }}">
+    @php
+        $phone = (string) ($suggestion->user->phone ?? '');
+        $level = strtolower($suggestion->user->trust_level ?? 'medium');
+        $trustTone = match ($level) {
+            'high', 'verified' => 'y-tone-good',
+            'low' => 'y-tone-bad',
+            default => 'y-tone-warn',
+        };
+        $outcome = [
+            'Approved' => ['y-tone-good', 'ti-circle-check'],
+            'Rejected' => ['y-tone-bad', 'ti-x'],
+            'Flagged' => ['y-tone-bad', 'ti-flag'],
+        ][$statusValue] ?? null;
+    @endphp
 
-            <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
-                {{-- User Primary Info --}}
-                <div class="d-flex align-items-center">
-                    <img src="https://ui-avatars.com/api/?name={{ urlencode($suggestion->user->name ?? 'U') }}&background=6366f1&color=fff"
-                        class="rounded-circle me-2 border shadow-sm" width="35" height="35">
-                    <div>
-                        <div class="fw-bold text-dark small">{{ $suggestion->user->name ?? 'Unknown User' }}</div>
-                        <div class="text-muted smaller d-flex align-items-center fw-bold">
-                            <i class="ti ti-phone-call text-primary me-1"></i>
-                            {{ $suggestion->user->phone ?? 'No Phone' }}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="vr h-25 opacity-25 d-none d-sm-block" style="height: 25px !important; align-self: center;">
-                </div>
-
-                {{-- User Trust Profile --}}
-                <div class="d-flex align-items-center">
-                    @php
-                        $trustColor = 'warning';
-                        $level = strtolower($suggestion->user->trust_level ?? 'standard');
-
-                        if ($level === 'high' || $level === 'verified') {
-                            $trustColor = 'success';
-                        }
-
-                        if ($level === 'low') {
-                            $trustColor = 'danger';
-                        }
-                    @endphp
-
-                    <span
-                        class="badge bg-soft-{{ $trustColor }} text-{{ $trustColor }} border border-{{ $trustColor }} rounded-pill px-3 py-1 smaller fw-bold">
-                        <i class="ti ti-shield-check me-1"></i>
-                        {{ strtoupper($suggestion->user->trust_level ?? 'STANDARD') }} TRUST
-                    </span>
-
-                    <span class="ms-2 smaller fw-bold text-muted bg-light px-2 py-1 rounded">
-                        SCORE: {{ $suggestion->user->trust_score ?? 0 }}
-                    </span>
-                </div>
-
-                <div class="vr h-25 opacity-25 d-none d-sm-block" style="height: 25px !important; align-self: center;">
-                </div>
-
-                {{-- Submission Metadata --}}
-                <div class="text-muted smaller d-flex align-items-center">
-                    <i class="ti ti-calendar me-1"></i>
-                    <span>
-                        {{ $suggestion->created_at->format('M d, Y') }}
-                        <span class="fw-bold fs-7 ps-1">{{ $suggestion->created_at->format('h:i A') }}</span>
-                    </span>
-                </div>
-            </div>
+    <div class="y-sg-head">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <h4 class="mb-0 fw-bold text-dark">{{ $suggestion->proposed_for }} suggestion
+                <span class="text-muted fw-normal">#{{ $suggestion->id }}</span></h4>
+            <span class="y-pill {{ $statusTone }}"><i class="ti {{ $statusIcon }}"></i>{{ $statusValue }}</span>
         </div>
 
-        <div>
-            <span class="badge bg-light-info text-info px-3 py-2 rounded-pill fs-6">
-                <i class="ti ti-target me-1"></i> {{ ucfirst(str_replace('_', ' ', $suggestion->type->value)) }}
+        <div class="y-sg-meta-line">
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="y-sg-avatar" aria-hidden="true">{{ $initials }}</span>
+                <span class="fw-semibold text-dark">{{ $suggestion->user->name ?? 'Unknown user' }}</span>
+            </span>
+
+            @if ($phone !== '')
+                <span class="d-inline-flex align-items-center gap-1" data-phone-box>
+                    <i class="ti ti-phone" aria-hidden="true"></i>
+                    <span data-phone-text>{{ \App\Services\SecurityEventService::mask($phone) }}</span>
+                    <button type="button" class="btn btn-link btn-sm p-0 y-sg-mask"
+                        data-reveal-phone="{{ route('backend.suggestions.phone', $suggestion->id) }}"
+                        aria-label="Show full phone number">Show</button>
+                </span>
+            @endif
+
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="y-pill {{ $trustTone }}"><i class="ti ti-shield-check"></i>{{ ucfirst($level) }} trust</span>
+                <span>score <strong class="text-dark">{{ $suggestion->user->trust_score ?? 0 }}</strong></span>
+            </span>
+
+            <span class="d-inline-flex align-items-center gap-1">
+                <i class="ti ti-calendar" aria-hidden="true"></i>
+                <time datetime="{{ $suggestion->created_at->toIso8601String() }}">
+                    {{ $suggestion->created_at->format('d M Y, g:i A') }}
+                </time>
             </span>
         </div>
     </div>
 
     <div class="card-body p-0">
-        {{-- Suggestion Summary Header (Compact) --}}
-        <div class="px-4 py-3 bg-light d-flex justify-content-between align-items-center border-bottom">
-            <div class="d-flex align-items-center">
-                <span class="badge {{ $suggestion->type->value === 'update' ? 'bg-warning' : 'bg-success' }} me-2">
-                    {{ str_replace('_', ' ', strtoupper($suggestion->type->value)) }}
-                </span>
-                <span class="text-muted small fw-bold">PROPOSED CHANGES</span>
+        @if ($outcome)
+            <div class="y-sg-outcome {{ $outcome[0] }}">
+                <i class="ti {{ $outcome[1] }}" aria-hidden="true"></i>
+                <div>
+                    <strong>{{ $statusValue }}</strong>
+                    by {{ $suggestion->admin->name ?? 'an admin' }}
+                    · {{ $suggestion->updated_at?->format('d M Y, g:i A') }}
+                    @if (!empty($created))
+                        · Created: {{ $created['label'] }}
+                        <a href="{{ $created['url'] }}" class="fw-semibold ms-1">Open<i class="ti ti-arrow-right ms-1"></i></a>
+                    @endif
+                    @if ($suggestion->review_note)
+                        <div class="y-sg-outcome-note">“{{ $suggestion->review_note }}”</div>
+                    @endif
+                </div>
             </div>
-            <div class="text-muted smaller">ID: #{{ $suggestion->id }}</div>
-        </div>
+        @endif
 
-        <div class="p-4">
+        <div class="p-3 p-lg-4">
             <div class="row g-3">
                 @if ($suggestion->proposed_for === 'Bus')
                     <div class="col-12">
@@ -110,11 +102,7 @@
                                     </h3>
 
                                     <small class="text-muted d-block mt-1">
-                                        Operator:
-                                        <strong>{{ $suggestion->proposed_data['operator_type'] ?? 'Unknown Operator' }}</strong>
-                                        <small class="smaller">
-                                            (#{{ $suggestion->proposed_data['operator_id'] ?? '?' }})
-                                        </small>
+                                        Operator: <strong>{{ $suggestion->proposed_data['operator_type'] ?? 'Unknown' }}</strong>
                                     </small>
                                 </div>
 
@@ -510,30 +498,21 @@
                     @endforeach
                 @endif
 
-                @if (isset($similarItems) && $similarItems->isNotEmpty())
-                    <div class="col-12 mt-2">
-                        <div class="p-3 bg-soft-danger bg-opacity-10 border border-danger-subtle rounded-3 shadow-sm">
-                            <h6
-                                class="text-uppercase text-danger fw-bold mb-3 small tracking-wide d-flex align-items-center">
-                                <i class="ti ti-alert-triangle me-2 fs-5"></i>
-                                {{ $title ?? 'Potential Duplicates Found' }}
+                @if ($statusValue === 'Pending' && isset($similarItems) && $similarItems->isNotEmpty())
+                    <div class="col-12">
+                        <div class="y-sg-dupes">
+                            <h6 class="y-sg-dupes-title">
+                                <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+                                Possible duplicates · check these before approving
                             </h6>
-
                             <div class="d-flex flex-wrap gap-2">
                                 @foreach ($similarItems as $sim)
-                                    <div
-                                        class="bg-white border border-danger-subtle rounded-3 p-2 px-3 d-flex align-items-center shadow-sm">
-                                        <div class="icon-shape bg-danger text-white rounded-circle p-1 me-2"
-                                            style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
-                                            <i class="ti {{ $icon ?? 'ti-map-pin' }} smaller"></i>
-                                        </div>
+                                    <div class="y-sg-dupe">
+                                        <i class="ti {{ $icon ?? 'ti-map-pin' }}" aria-hidden="true"></i>
                                         <div>
-                                            <span
-                                                class="d-block text-dark fw-bold smaller">{{ $sim['primary'] ?? '' }}</span>
+                                            <div class="fw-semibold text-dark">{{ $sim['primary'] ?? '' }}</div>
                                             @if (!empty($sim['secondary']))
-                                                <span class="d-block text-muted" style="font-size: 0.65rem;">
-                                                    {{ $sim['secondary'] }}
-                                                </span>
+                                                <div class="text-muted">{{ $sim['secondary'] }}</div>
                                             @endif
                                         </div>
                                     </div>
@@ -542,43 +521,19 @@
                         </div>
                     </div>
                 @endif
-
-                @if ($suggestion->review_note)
-                    <div class="col-12 mt-2">
-                        <div class="p-3 bg-soft-warning bg-opacity-10 border border-warning-subtle rounded-3">
-                            <h6 class="fw-bold text-warning mb-2 d-flex align-items-center small">
-                                <i class="ti ti-message-2 me-2 fs-5"></i>
-                                MODERATOR NOTE
-                            </h6>
-                            <p class="mb-1 text-dark fw-medium small">{{ $suggestion->review_note }}</p>
-                            <div class="d-flex align-items-center mt-2 pt-2 border-top border-warning-subtle">
-                                <div class="avatar avatar-xs bg-warning text-white rounded-circle me-2 d-flex align-items-center justify-content-center"
-                                    style="width: 20px; height: 20px; font-size: 0.6rem;">
-                                    {{ substr($suggestion->admin->name ?? 'A', 0, 1) }}
-                                </div>
-                                <small class="text-muted smaller fw-bold">
-                                    — {{ $suggestion->admin->name ?? 'System Admin' }}
-                                </small>
-                            </div>
-                        </div>
-                    </div>
-                @endif
             </div>
         </div>
 
-        @if ($suggestion->status->value === 'Pending')
-            <div class="card-footer bg-white border-top-0 py-4 px-4 d-flex justify-content-end gap-3 rounded-bottom">
-                <button class="btn btn-outline-danger px-4 rounded-pill shadow-sm"
-                    onclick="openReviewModal('{{ $suggestion->id }}', 'Rejected')">
-                    <i class="ti ti-x me-1"></i> Reject
+        @if ($statusValue === 'Pending')
+            <div class="card-footer bg-white y-sg-actions">
+                <button type="button" class="btn btn-outline-danger" data-review="Rejected" title="Reject (R)">
+                    <i class="ti ti-x me-1"></i>Reject <kbd>R</kbd>
                 </button>
-                <button class="btn btn-outline-warning px-4 rounded-pill shadow-sm"
-                    onclick="openReviewModal('{{ $suggestion->id }}', 'Flagged')">
-                    <i class="ti ti-flag me-1"></i> Flag Spam
+                <button type="button" class="btn btn-outline-warning" data-review="Flagged" title="Flag as spam (F)">
+                    <i class="ti ti-flag me-1"></i>Flag spam <kbd>F</kbd>
                 </button>
-                <button class="btn btn-success px-5 rounded-pill shadow-sm"
-                    onclick="openReviewModal('{{ $suggestion->id }}', 'Approved')">
-                    <i class="ti ti-check me-1"></i> Approve & Apply
+                <button type="button" class="btn btn-success" data-review="Approved" title="Approve and apply (A)">
+                    <i class="ti ti-check me-1"></i>Approve &amp; apply <kbd>A</kbd>
                 </button>
             </div>
         @endif
