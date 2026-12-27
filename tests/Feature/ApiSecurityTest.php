@@ -212,9 +212,10 @@ test('api requests are recorded by route pattern', function () {
         ->and($log->query_count)->toBeGreaterThan(0);
 });
 
-test('system health page is admin only', function () {
+test('system health page is for admins and developers only', function () {
     $admin = makeStaff('admin');
-    $other = makeStaff('developer', ['email' => 'dev@yathra.test']);
+    $dev   = makeStaff('developer', ['email' => 'dev@yathra.test']);
+    $other = makeStaff('operator', ['email' => 'ops@yathra.test']);
 
     $this->getJson('/api/v1/buses'); // some data to show
 
@@ -225,6 +226,7 @@ test('system health page is admin only', function () {
             ->assertSee('Speed');
     }
 
+    $this->actingAs($dev, 'staff')->get('/backend/monitoring')->assertOk();
     $this->actingAs($other, 'staff')->get('/backend/monitoring')->assertForbidden();
 });
 

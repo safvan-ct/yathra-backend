@@ -146,7 +146,7 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
     });
 });
 
-// System Health (API performance, security events, database, usage) - admin role only
-Route::prefix('backend/monitoring')->name('backend.monitoring.')->middleware(['auth:staff', 'role:admin'])->group(function () {
+// System Health (API performance, security events, database, usage) - admin and developer roles
+Route::prefix('backend/monitoring')->name('backend.monitoring.')->middleware(['auth:staff', 'role:admin,developer'])->group(function () {
     Route::get('/', [MonitoringController::class, 'index'])->name('index');
 });

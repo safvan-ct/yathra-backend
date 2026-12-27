@@ -177,7 +177,7 @@
                         </a>
                     </li>
 
-                    @if (auth('staff')->user()?->hasRole('admin'))
+                    @if (auth('staff')->user()?->roles->whereIn('name', ['admin', 'developer'])->isNotEmpty())
                         <li
                             class="pc-item {{ Str::is('backend.monitoring.*', Route::currentRouteName()) ? 'active' : '' }}">
                             <a href="{{ route('backend.monitoring.index') }}" class="pc-link">
@@ -246,7 +246,9 @@
                         <div class="dropdown-menu dropdown-user-profile dropdown-menu-end pc-h-dropdown">
                             <div class="dropdown-header">
                                 <h4>Hi, <span class="small text-muted">{{ Auth::user()->name }}</span></h4>
-                                <p class="text-muted text-capitalize">Admin</p>
+                                <p class="text-muted text-capitalize">
+                                    {{ Auth::user()->roles->map(fn ($r) => $r->display_name ?: $r->name)->join(', ') ?: 'No role assigned' }}
+                                </p>
                                 <hr />
 
                                 <div class="profile-notification-scroll position-relative"

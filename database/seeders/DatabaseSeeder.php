@@ -17,12 +17,18 @@ class DatabaseSeeder extends Seeder
     {
         User::create(['name' => 'Safvan CT', 'phone' => '7560838394', 'pin' => '1234']);
 
-        Staff::create(['name' => 'dev', 'email' => 'dev@yathra.com', 'password' => 'dev@1234']);
+        $dev = Staff::create(['name' => 'dev', 'email' => 'dev@yathra.com', 'password' => 'dev@1234']);
 
         $this->call([
             RoleSeeder::class,
             PermissionSeeder::class,
             RolePermissionSeeder::class,
+        ]);
+
+        // Without a role the account cannot use role-protected pages (e.g. System Health).
+        $dev->roles()->attach(\App\Models\Role::where('name', 'developer')->value('id'));
+
+        $this->call([
             StateSeeder::class,
             DistrictSeeder::class,
             CitySeeder::class,
