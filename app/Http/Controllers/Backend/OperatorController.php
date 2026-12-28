@@ -45,6 +45,7 @@ class OperatorController extends Controller
             ->addColumn('bus_count', function ($row) {
                 return $row->buses()->count();
             })
+            ->editColumn('name', fn ($row) => '<a href="' . e(route('backend.operators.show', $row->id)) . '" class="fw-semibold">' . e($row->name) . '</a>')
             ->addColumn('status', function ($row) {
                 $checked = $row->is_active ? 'checked' : '';
                 return '<div class="form-check form-switch cursor-pointer">
@@ -53,11 +54,12 @@ class OperatorController extends Controller
             })
             ->addColumn('action', function ($row) {
                 return '<div class="btn-group">
+                            <a class="btn btn-sm btn-light-primary" title="Open" aria-label="Open ' . e($row->name) . '" href="' . e(route('backend.operators.show', $row->id)) . '"><i class="ti ti-eye"></i></a>
                             <button class="btn btn-sm btn-light-primary" title="Edit" aria-label="Edit" onclick="CRUD.open(' . $row->id . ')"><i class="ti ti-edit"></i></button>
                             <button class="btn btn-sm btn-light-danger" title="Delete" aria-label="Delete" onclick="CRUD.delete(' . $row->id . ')"><i class="ti ti-trash"></i></button>
                         </div>';
             })
-            ->rawColumns(['status', 'action'])
+            ->rawColumns(['name', 'status', 'action'])
             ->make(true);
     }
 

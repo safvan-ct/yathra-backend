@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role'          => \App\Http\Middleware\CheckRole::class,
             'permission'    => \App\Http\Middleware\CheckPermission::class,
             'fleet'         => \App\Http\Middleware\EnsureFleetOwner::class,
+            'depot'         => \App\Http\Middleware\EnsureDepotStaff::class,
             'pin-reset-otp' => \App\Http\Middleware\EnsurePinResetOtpEnabled::class,
             'abilities'     => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
             'ability'       => \Laravel\Sanctum\Http\Middleware\CheckForAnyAbility::class,

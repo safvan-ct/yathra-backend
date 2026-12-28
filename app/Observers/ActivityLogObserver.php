@@ -68,6 +68,6 @@ class ActivityLogObserver
     protected function log(Model $model, string $action, ?array $changes = null): void
     {
         $service = App::make(ActivityLogService::class);
-        $service->log($action, get_class($model), $model->getKey(), $changes);
+        $service->log($action, get_class($model), $model->getKey(), $changes, subject: $model);
     }
 }

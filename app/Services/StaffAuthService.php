@@ -28,6 +28,7 @@ class StaffAuthService
 
         // Old tokens are revoked only after the password is proven correct.
         $staff->tokens()->delete();
+        $this->logSession('signed_in', $staff);
 
         return $staff->createToken(
             'staff_api',
@@ -48,6 +49,7 @@ class StaffAuthService
         }
 
         Auth::guard('staff')->login($staff, $remember);
+        $this->logSession('signed_in', $staff);
 
         return true;
     }
@@ -86,13 +88,23 @@ class StaffAuthService
 
     public function logout(Staff $staff): bool
     {
+        $this->logSession('signed_out', $staff);
         $staff->tokens()->delete();
         return true;
     }
 
     public function sessionLogout(): void
     {
+        if ($staff = Auth::guard('staff')->user()) {
+            $this->logSession('signed_out', $staff);
+        }
         Auth::guard('staff')->logout();
+    }
+
+    /** Sign-in / sign-out row in the activity log (the actor is passed: at sign-in nobody is authenticated yet). */
+    protected function logSession(string $action, Staff $staff): void
+    {
+        app(ActivityLogService::class)->log($action, Staff::class, $staff->id, null, subject: $staff, actor: $staff);
     }
 
     public function getByEmail(string $email): ?Staff

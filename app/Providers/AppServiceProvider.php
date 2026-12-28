@@ -4,6 +4,8 @@ namespace App\Providers;
 use App\Models\Bus;
 use App\Models\City;
 use App\Models\CrewMember;
+use App\Models\Depot;
+use App\Models\DepotSchedule;
 use App\Models\District;
 use App\Models\Operator;
 use App\Models\Permission;
@@ -125,6 +127,8 @@ class AppServiceProvider extends ServiceProvider
             Station::class,
             Bus::class,
             Operator::class,
+            Depot::class,
+            DepotSchedule::class,
             TransitRoute::class,
             Trip::class,
             CrewMember::class,

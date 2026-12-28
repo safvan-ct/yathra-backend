@@ -4,6 +4,7 @@ namespace App\Services;
 use App\Models\Bus;
 use App\Models\Trip;
 use App\Repositories\Interfaces\TripRepositoryInterface;
+use App\Services\Fleet\ScheduleService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,7 @@ class RestoreService
     public function __construct(
         protected TripRepositoryInterface $trips,
         protected ActivityLogService $log,
+        protected ScheduleService $schedules,
     ) {}
 
     /** Trashed trips of a trashed bus that were removed together with it. */
@@ -80,8 +82,11 @@ class RestoreService
             throw ValidationException::withMessages(['id' => ['This trip is not in the removed list.']]);
         }
 
-        $bus = Bus::withTrashed()->find($trip->bus_id);
-        if (! $bus || $bus->trashed()) {
+        $bus = $trip->bus_id ? Bus::withTrashed()->find($trip->bus_id) : null;
+        if (! $trip->bus_id && (! $trip->depot || ! $trip->depot->is_active)) {
+            throw ValidationException::withMessages(['id' => ['Its depot is removed or switched off. Turn the depot on first.']]);
+        }
+        if ($trip->bus_id && (! $bus || $bus->trashed())) {
             $name = $bus ? trim($bus->bus_name . ' ' . $bus->bus_number) : 'its bus';
             throw ValidationException::withMessages(['id' => ["Restore {$name} first. The trip's bus is removed."]]);
         }
@@ -90,7 +95,7 @@ class RestoreService
         }
 
         return DB::transaction(function () use ($trip) {
-            $trip->restore();
+            $trip->schedule_id ? $this->schedules->restoreTrip($trip) : $trip->restore();
             $this->log->log('restored', Trip::class, $trip->id, []);
 
             return $trip;
@@ -103,11 +108,15 @@ class RestoreService
         $dep = substr((string) $trip->departure_time, 0, 8);
         $arr = substr((string) $trip->arrival_time, 0, 8);
 
+        if (! $trip->bus_id) {
+            return $this->trips->existsDepotDuplicate($trip->depot_id, $trip->route_id, $dep, $trip, $trip->id)
+                ? 'the same trip at ' . substr($dep, 0, 5) . ' is already in the timetable' : null;
+        }
         if ($this->trips->existsDuplicate($trip->bus_id, $trip->route_id, $dep, $trip->id)) {
             return 'the same trip at ' . substr($dep, 0, 5) . ' is already in the timetable';
         }
         if (in_array($trip->status, ['Active', 'Delayed'], true)
-            && $this->trips->hasOverlap($trip->bus_id, $dep, $arr, $trip->id, (array) $trip->days_of_week)) {
+            && $this->trips->hasOverlap($trip->bus_id, $dep, $arr, $trip->id, $trip)) {
             return 'another trip of this bus runs at that time';
         }
 

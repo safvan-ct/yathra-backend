@@ -31,6 +31,12 @@ class User extends Authenticatable
         return $this->belongsTo(Operator::class);
     }
 
+    /** The depot this user works at (Government operators). Set only from the admin panel, so not fillable. */
+    public function depot(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Depot::class);
+    }
+
     public function suggestions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Suggestion::class);

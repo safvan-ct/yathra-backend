@@ -604,3 +604,47 @@ table.dataTable { border-collapse: collapse !important; margin-top: .5rem !impor
 /* DataTables toolbar: search always at the right end, for every table (not only #dataTable) */
 .dataTables_wrapper .dataTables_filter { text-align: right; }
 .dataTables_wrapper .dataTables_filter label { justify-content: flex-end; }
+
+/* Activity logs: filter bar, link chips, detail view */
+.y-log-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: .75rem; align-items: end; margin-bottom: 1rem; }
+.y-log-filters .form-label { font-size: .75rem; font-weight: 600; color: var(--y-muted); margin-bottom: .25rem; }
+.y-log-reset { display: flex; align-items: end; }
+.y-log-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.y-chip-x { border: 0; background: transparent; color: inherit; padding: 0 0 0 .25rem; line-height: 1; cursor: pointer; }
+.y-chip-x:focus-visible { outline: 2px solid currentColor; border-radius: 4px; }
+.y-log-summary { color: var(--y-muted); font-size: .82rem; max-width: 280px; }
+.y-log-head { display: flex; align-items: flex-start; gap: .75rem; margin-bottom: 1rem; }
+.y-log-sentence { font-size: 1rem; line-height: 1.5; color: var(--y-text); }
+.y-log-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem 1.25rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--y-surface); border: 1px solid var(--y-border); border-radius: 10px; }
+.y-log-facts dt { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--y-muted); margin-bottom: .15rem; }
+.y-log-facts dd { margin: 0; color: var(--y-text); }
+.y-log-facts-wide { grid-column: 1 / -1; }
+.y-log-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.y-log-h { font-size: .85rem; font-weight: 700; margin: 1.25rem 0 .5rem; color: var(--y-text); }
+.y-log-related { list-style: none; margin: 0 0 .5rem; padding: 0; border: 1px solid var(--y-border); border-radius: 10px; max-height: 280px; overflow-y: auto; }
+.y-log-related li { display: flex; align-items: center; gap: .6rem; padding: .45rem .75rem; font-size: .85rem; }
+.y-log-related li + li { border-top: 1px solid var(--y-border); }
+
+/* Operator page + new operator page */
+.y-op-avatar { width: 56px; height: 56px; font-size: 1.5rem; border-radius: 14px; flex-shrink: 0; }
+.y-op-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+.y-op-tabs .nav-link { white-space: nowrap; position: relative; }
+.y-op-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #b45309; margin-left: .35rem; vertical-align: middle; }
+.y-op-tab-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.y-op-attention { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; }
+.y-op-attention + .y-op-attention { border-top: 1px solid var(--y-border); }
+.y-op-list { list-style: none; margin: .25rem 0 .5rem; padding: 0; }
+.y-op-list li { display: flex; justify-content: space-between; align-items: center; padding: .35rem 0; font-size: .875rem; }
+.y-op-list li + li { border-top: 1px solid var(--y-border); }
+.y-op-owner { display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.y-pin { font-size: 2rem; font-weight: 700; letter-spacing: .35em; font-variant-numeric: tabular-nums; color: var(--y-text);
+    background: var(--y-surface); border: 1px dashed var(--y-border); border-radius: 10px; padding: .6rem .5rem .6rem .85rem; user-select: all; }
+.y-step { display: flex; align-items: center; gap: .6rem; font-size: 1rem; font-weight: 700; margin: 0 0 1rem; color: var(--y-text); }
+.y-step > span:first-child { width: 26px; height: 26px; border-radius: 50%; background: var(--y-brand); color: #fff; display: inline-flex;
+    align-items: center; justify-content: center; font-size: .8rem; }
+.y-choice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; }
+.y-choice { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem .9rem; border: 1px solid var(--y-border); border-radius: 10px; cursor: pointer; margin: 0; }
+.y-choice:has(input:checked) { border-color: var(--y-brand); background: var(--y-brand-soft); }
+.y-choice input { margin-top: .2rem; }
+.y-choice span { display: flex; flex-direction: column; }
+.y-choice small { color: var(--y-muted); font-size: .78rem; }

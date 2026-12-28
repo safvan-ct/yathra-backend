@@ -5,12 +5,18 @@ use App\Http\Controllers\Backend\Auth\LoginController;
 use App\Http\Controllers\Backend\BusController;
 use App\Http\Controllers\Backend\CustomerController;
 use App\Http\Controllers\Backend\DashboardController;
+use App\Http\Controllers\Backend\DepotController;
+use App\Http\Controllers\Backend\DepotManageController;
+use App\Http\Controllers\Backend\DepotPageController;
 use App\Http\Controllers\Backend\MonitoringController;
 use App\Http\Controllers\Backend\OperatorController;
+use App\Http\Controllers\Backend\OperatorManageController;
+use App\Http\Controllers\Backend\OperatorPageController;
 use App\Http\Controllers\Backend\PermissionController;
 use App\Http\Controllers\Backend\ProfileController;
 use App\Http\Controllers\Backend\RemovedController;
 use App\Http\Controllers\Backend\RoleController;
+use App\Http\Controllers\Backend\ScheduleController;
 use App\Http\Controllers\Backend\StaffController;
 use App\Http\Controllers\Backend\SuggestionController;
 use App\Http\Controllers\Backend\TransitRouteController;
@@ -114,12 +120,92 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
             Route::put('/{id}', [OperatorController::class, 'update'])->name('update');
             Route::patch('/toggle-status/{id}', [OperatorController::class, 'toggleStatus'])->name('toggle-status');
             Route::delete('/{id}', [OperatorController::class, 'destroy'])->name('destroy');
+
+            // One operator's page and the new-operator page (OperatorPageController / OperatorManageController)
+            Route::get('/create', [OperatorPageController::class, 'create'])->name('create');
+            Route::post('/create', [OperatorPageController::class, 'store'])->name('store-full');
+            Route::get('/bus-candidates', [OperatorPageController::class, 'busCandidates'])->name('bus-candidates');
+            Route::whereNumber(['id', 'busId', 'crewId', 'docId'])->group(function () {
+                Route::get('/{id}', [OperatorPageController::class, 'show'])->name('show');
+                Route::get('/{id}/buses', [OperatorPageController::class, 'buses'])->name('buses');
+                Route::get('/{id}/options', [OperatorPageController::class, 'options'])->name('options');
+                Route::get('/{id}/crew', [OperatorPageController::class, 'crew'])->name('crew');
+                Route::get('/{id}/documents', [OperatorPageController::class, 'documents'])->name('documents');
+                Route::get('/{id}/services', [OperatorPageController::class, 'services'])->name('services');
+                Route::get('/{id}/money', [OperatorPageController::class, 'money'])->name('money');
+
+                Route::post('/{id}/buses', [OperatorManageController::class, 'addBuses'])->name('add-buses');
+                Route::patch('/{id}/buses/{busId}/move', [OperatorManageController::class, 'moveBus'])->name('move-bus');
+                Route::put('/{id}/buses/{busId}/crew', [OperatorManageController::class, 'assignCrew'])->name('assign-crew');
+                Route::post('/{id}/crew', [OperatorManageController::class, 'storeCrew'])->name('crew.store');
+                Route::put('/{id}/crew/{crewId}', [OperatorManageController::class, 'updateCrew'])->name('crew.update');
+                Route::delete('/{id}/crew/{crewId}', [OperatorManageController::class, 'destroyCrew'])->name('crew.destroy');
+                Route::post('/{id}/documents', [OperatorManageController::class, 'storeDocument'])->name('documents.store');
+                Route::put('/{id}/documents/{docId}', [OperatorManageController::class, 'updateDocument'])->name('documents.update');
+                Route::delete('/{id}/documents/{docId}', [OperatorManageController::class, 'destroyDocument'])->name('documents.destroy');
+
+                // Owner logins hand out credentials: admin + developer only.
+                Route::middleware('role:admin,developer')->group(function () {
+                    Route::post('/{id}/owner', [OperatorManageController::class, 'createOwner'])->name('owner.create');
+                    Route::post('/{id}/owner/link', [OperatorManageController::class, 'linkOwner'])->name('owner.link');
+                    Route::post('/{id}/owner/reset-pin', [OperatorManageController::class, 'resetPin'])->name('owner.reset-pin');
+                    Route::delete('/{id}/owner', [OperatorManageController::class, 'unlinkOwner'])->name('owner.unlink');
+                });
+            });
+
+        });
+
+        // Depots of Government operators, with their Yathra Fleet staff logins
+        Route::prefix('depots')->name('depots.')->group(function () {
+            Route::get('/', [DepotController::class, 'index'])->name('index');
+            Route::get('/datatable', [DepotController::class, 'datatable'])->name('datatable');
+            Route::get('/search', [DepotController::class, 'search'])->name('search');
+            Route::get('/form/{id?}', [DepotController::class, 'form'])->name('form');
+            Route::post('/', [DepotController::class, 'store'])->name('store');
+            Route::put('/{id}', [DepotController::class, 'update'])->name('update');
+            Route::patch('/toggle-status/{id}', [DepotController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{id}', [DepotController::class, 'destroy'])->name('destroy');
+
+            // One depot's page and the new-depot page (DepotPageController / DepotManageController)
+            Route::get('/create', [DepotPageController::class, 'create'])->name('create');
+            Route::post('/create', [DepotPageController::class, 'store'])->name('store-full');
+            Route::get('/bus-candidates', [DepotPageController::class, 'busCandidates'])->name('bus-candidates');
+            Route::whereNumber(['id', 'busId', 'userId'])->group(function () {
+                Route::get('/{id}', [DepotPageController::class, 'show'])->name('show');
+                Route::get('/{id}/buses', [DepotPageController::class, 'buses'])->name('buses');
+                Route::get('/{id}/options', [DepotPageController::class, 'options'])->name('options');
+
+                Route::post('/{id}/buses', [DepotManageController::class, 'addBuses'])->name('add-buses');
+                Route::patch('/{id}/buses/{busId}/move', [DepotManageController::class, 'moveBus'])->name('move-bus');
+                Route::delete('/{id}/buses/{busId}', [DepotManageController::class, 'removeBus'])->name('remove-bus');
+
+                // Staff logins hand out credentials: admin + developer only.
+                Route::middleware('role:admin,developer')->group(function () {
+                    Route::post('/{id}/staff', [DepotManageController::class, 'createStaff'])->name('staff.create');
+                    Route::post('/{id}/staff/link', [DepotManageController::class, 'linkStaff'])->name('staff.link');
+                    Route::post('/{id}/staff/{userId}/reset-pin', [DepotManageController::class, 'resetPin'])->name('staff.reset-pin');
+                    Route::delete('/{id}/staff/{userId}', [DepotManageController::class, 'removeStaff'])->name('staff.remove');
+                });
+            });
+        });
+
+        // KSRTC schedules: the trips one bus runs in a day, per depot
+        Route::prefix('schedules')->name('schedules.')->group(function () {
+            Route::get('/', [ScheduleController::class, 'index'])->name('index');
+            Route::get('/create', [ScheduleController::class, 'create'])->name('create');
+            Route::get('/draft', [ScheduleController::class, 'draft'])->name('draft');
+            Route::post('/from-bus', [ScheduleController::class, 'fromBus'])->name('from-bus');
+            Route::get('/{id}/edit', [ScheduleController::class, 'edit'])->whereNumber('id')->name('edit');
+            Route::post('/', [ScheduleController::class, 'store'])->name('store');
+            Route::put('/{id}', [ScheduleController::class, 'update'])->whereNumber('id')->name('update');
+            Route::delete('/{id}', [ScheduleController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
 
         // Bus Routes
         Route::prefix('buses')->name('buses.')->group(function () {
             Route::get('/', [BusController::class, 'index'])->name('index');
             Route::get('/datatable', [BusController::class, 'datatable'])->name('datatable');
+            Route::get('/search', [BusController::class, 'search'])->name('search');
             Route::get('/form/{id?}', [BusController::class, 'form'])->name('form');
             Route::post('/', [BusController::class, 'store'])->name('store');
             Route::put('/{id}', [BusController::class, 'update'])->name('update');
@@ -134,6 +220,8 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
             Route::get('/form/{id?}', [TripController::class, 'form'])->name('form');
             Route::get('/bus/{busId}/list', [TripController::class, 'list'])->whereNumber('busId')->name('list');
             Route::post('/repeat', [TripController::class, 'repeat'])->name('repeat');
+            Route::get('/bus/{busId}/other-buses', [TripController::class, 'otherBuses'])->whereNumber('busId')->name('other-buses');
+            Route::post('/change-bus', [TripController::class, 'changeBus'])->name('change-bus');
             Route::post('/', [TripController::class, 'store'])->name('store');
             Route::put('/{id}', [TripController::class, 'update'])->name('update');
             Route::patch('/toggle-status/{id}', [TripController::class, 'toggleStatus'])->name('toggle-status');

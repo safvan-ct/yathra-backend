@@ -1,6 +1,8 @@
 <?php
 namespace App\Services;
 
+use App\Models\Bus;
+use App\Models\DepotSchedule;
 use App\Models\Operator;
 use App\Repositories\Interfaces\BusRepositoryInterface;
 use Illuminate\Validation\ValidationException;
@@ -39,6 +41,10 @@ class BusService
     {
         if (isset($data['operator_id'])) {
             $this->assertOperatorActive($data['operator_id']);
+            // A home depot belongs to one operator: moving the bus to another operator leaves it without one.
+            if ((int) Bus::whereKey($id)->value('operator_id') !== (int) $data['operator_id']) {
+                $data['depot_id'] = null;
+            }
         }
 
         if (isset($data['bus_number'])) {
@@ -55,6 +61,10 @@ class BusService
 
     public function delete(int $id)
     {
+        if ($schedule = DepotSchedule::where('bus_id', $id)->first()) {
+            throw ValidationException::withMessages(['id' => ["This is the usual bus of schedule {$schedule->name}. Change the bus there first."]]);
+        }
+
         return $this->busRepository->delete($id);
     }
 

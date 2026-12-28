@@ -2,10 +2,10 @@
 
 @section('content')
     <x-admin.page-head icon="building-community" title="Operators"
-        subtitle="Companies and agencies that run buses.">
-        <button class="btn btn-primary shadow-sm rounded-pill px-4" onclick="CRUD.open()">
-            <i class="ti ti-plus me-1"></i> Add Operator
-        </button>
+        subtitle="Companies and agencies that run buses. Open one to see its buses, owner login, crew and papers.">
+        <a class="btn btn-primary shadow-sm rounded-pill px-4" href="{{ route('backend.operators.create') }}">
+            <i class="ti ti-plus me-1"></i> Add operator
+        </a>
     </x-admin.page-head>
 
     <div class="card border-0 shadow-sm">
@@ -18,8 +18,8 @@
                             <th>Name</th>
                             <th>Type</th>
                             <th>Phone</th>
-                            <th>Bus Count</th>
-                            <th>Status/Active</th>
+                            <th>Buses</th>
+                            <th>Active</th>
                             <th>Actions</th>
                         </tr>
                     </thead>

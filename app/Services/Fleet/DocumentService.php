@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 /** Papers of an owner's buses and drivers. */
 class DocumentService
 {
-    public function __construct(protected FleetDocumentRepositoryInterface $documents, protected FleetDayService $day) {}
+    public function __construct(protected FleetDocumentRepositoryInterface $documents) {}
 
     public function list(int $operatorId, ?int $busId = null)
     {
@@ -21,7 +21,7 @@ class DocumentService
     public function create(int $operatorId, array $data): FleetDocument
     {
         return DB::transaction(function () use ($operatorId, $data) {
-            $this->day->lock($operatorId); // two taps on Save must not add the paper twice
+            FleetScope::owner($operatorId)->lock(); // two taps on Save must not add the paper twice
 
             $forBus = isset($data['bus_id']);
             $column = $forBus ? 'bus_id' : 'crew_member_id';

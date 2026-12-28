@@ -22,7 +22,7 @@ class DashboardService
     public function get(int $operatorId): array
     {
         $today  = today();
-        $rows   = $this->day->tripsOn($operatorId, $today)->where('status', '!=', TripDayStatus::CANCELLED);
+        $rows   = $this->day->tripsOn(FleetScope::owner($operatorId), $today)->where('status', '!=', TripDayStatus::CANCELLED);
         $left   = $rows->reject(fn ($r) => $this->day->isOver($r, $today));
         $onRoad = $left->filter(fn ($r) => $today->copy()->setTimeFromTimeString($r['trip']->departure_time)->addMinutes($r['delay'])->lte(now()));
 
@@ -64,7 +64,7 @@ class DashboardService
         }
         $noted = $this->entries->busesWithCollection($operatorId, $yesterday->toDateString());
 
-        return $this->day->tripsOn($operatorId, $yesterday)
+        return $this->day->tripsOn(FleetScope::owner($operatorId), $yesterday)
             ->where('status', '!=', TripDayStatus::CANCELLED)
             ->map(fn ($r) => $r['bus'])->unique('id')->whereNotIn('id', $noted)->pluck('bus_number');
     }

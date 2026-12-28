@@ -20,6 +20,7 @@ Schedule::command('model:prune', [
         \App\Models\SecurityEvent::class,
         \App\Models\SlowQuery::class,
         \App\Models\OtpVerification::class,
+        \App\Models\ActivityLog::class, // security.activity_logs.retention_days (365)
     ],
 ])->dailyAt('03:00')->withoutOverlapping();
 

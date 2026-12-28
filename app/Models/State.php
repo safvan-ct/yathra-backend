@@ -9,7 +9,7 @@ class State extends Model
 {
     use HasFactory, SoftDeletes;
 
-    public $dontLog = ['is_active'];
+    public $dontLog = []; // is_active changes are logged (who switched it off)
 
     protected $fillable = ['name', 'local_name', 'code', 'is_active'];
 

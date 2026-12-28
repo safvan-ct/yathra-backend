@@ -3,7 +3,7 @@ namespace App\Support;
 
 use App\Models\Trip;
 
-/** View data for a bus's trip timetable (admin "Manage trips" page). Days are stored Sun..Sat. */
+/** View data for the trip timetable of a bus (admin "Manage trips" page). Days are stored Sun..Sat. */
 class TripTimetable
 {
     public const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -50,7 +50,28 @@ class TripTimetable
     /** @return array{trips: array<int, array>, summary: array} */
     public static function forBus(int $busId): array
     {
-        $trips = Trip::with(['route.origin', 'route.destination'])
+        return self::build($busId);
+    }
+
+    /** "Every day", "Sabarimala, 15 Nov – 20 Jan", "Only on 14 Jan" */
+    public static function planLabel(Trip $trip): string
+    {
+        $short = fn ($date) => $date->format('j M');
+        $days  = self::daysLabel((array) $trip->days_of_week);
+        $off   = $trip->specialDates->where('runs', false)->map(fn ($d) => $short($d->date));
+
+        $label = match ($trip->plan()) {
+            'dates'  => implode(', ', array_filter([$trip->season, 'only on ' . $trip->specialDates->where('runs', true)->map(fn ($d) => $short($d->date))->implode(', ')])),
+            'season' => "{$trip->season}, {$short($trip->starts_on)} – {$short($trip->ends_on)}, {$days}",
+            default  => $days,
+        };
+
+        return ucfirst($label) . ($off->isEmpty() ? '' : ', not on ' . $off->implode(', '));
+    }
+
+    protected static function build(int $busId): array
+    {
+        $trips = Trip::with(['route.origin', 'route.destination', 'specialDates', 'schedule'])
             ->where('bus_id', $busId)
             ->orderBy('departure_time')
             ->get()
@@ -70,7 +91,8 @@ class TripTimetable
                     'destination' => $t->route->destination->name ?? '?',
                     'variant'     => $t->route->path_signature ?? '',
                     'days'        => array_slice($days, 0, 7),
-                    'days_label'  => self::daysLabel($days),
+                    'days_label'  => self::planLabel($t),
+                    'schedule'    => $t->schedule?->only(['id', 'name']),
                     'status'      => $t->status ?: 'Active',
                     'is_active'   => (bool) $t->is_active,
                 ];

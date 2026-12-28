@@ -48,6 +48,11 @@ return [
         'retention_days' => (int) env('MONITORING_RETENTION_DAYS', 30),
     ],
 
+    // Audit log (activity_logs): rows older than this are pruned daily by model:prune.
+    'activity_logs' => [
+        'retention_days' => (int) env('ACTIVITY_LOG_RETENTION_DAYS', 365),
+    ],
+
     // Attribute names that are never written to the activity log.
     'never_log'  => ['password', 'pin', 'otp', 'remember_token', 'token'],
 

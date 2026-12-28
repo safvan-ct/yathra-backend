@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Bus;
+use App\Models\Depot;
 use App\Models\Operator;
 use App\Models\Staff;
 use App\Models\Trip;
@@ -48,14 +49,15 @@ class RemovedController extends Controller
         $operatorId = $request->validate(['operator_id' => 'nullable|integer'])['operator_id'] ?? null;
 
         $query = Trip::onlyTrashed()->select('trips.*')
-            ->with(['bus' => fn ($q) => $q->withTrashed()->select('id', 'bus_name', 'bus_number', 'deleted_at'), 'route.origin:id,name', 'route.destination:id,name'])
-            ->when($operatorId, fn ($q) => $q->whereIn('bus_id', Bus::withTrashed()->where('operator_id', $operatorId)->select('id')));
+            ->with(['bus' => fn ($q) => $q->withTrashed()->select('id', 'bus_name', 'bus_number', 'deleted_at'), 'depot' => fn ($q) => $q->withTrashed(), 'route.origin:id,name', 'route.destination:id,name'])
+            ->when($operatorId, fn ($q) => $q->where(fn ($w) => $w->whereIn('bus_id', Bus::withTrashed()->where('operator_id', $operatorId)->select('id'))
+                ->orWhereIn('depot_id', Depot::withTrashed()->where('operator_id', $operatorId)->select('id'))));
 
         return DataTables::eloquent($query)
             ->addColumn('bus_label', function (Trip $t) {
                 $bus = $t->bus;
                 if (! $bus) {
-                    return '—';
+                    return $t->depot ? $this->cell($t->depot->name . ' depot', $t->service_type) : '—';
                 }
                 $sub = $bus->trashed()
                     ? '<span class="y-pill y-tone-bad"><i class="ti ti-trash"></i>Bus removed</span>'

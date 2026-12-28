@@ -3,7 +3,9 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Repositories\Interfaces\UserRepositoryInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class UserAuthService
 {
@@ -58,6 +60,11 @@ class UserAuthService
         // One active session per user and app: old tokens are revoked only after the PIN is proven correct.
         $user->tokens()->where('name', $app['name'])->delete();
 
+        // Fleet (bus owner / depot) sign-ins go to the activity log; passenger app sign-ins do not (too many).
+        if ($app['ability'] === self::FLEET_APP['ability']) {
+            app(ActivityLogService::class)->log('signed_in', User::class, $user->id, null, subject: $user, actor: $user);
+        }
+
         return $user->createToken(
             $app['name'],
             [$app['ability']],
@@ -70,6 +77,9 @@ class UserAuthService
      */
     public function logout(User $user, array $app = self::USER_APP): bool
     {
+        if ($app['ability'] === self::FLEET_APP['ability']) {
+            app(ActivityLogService::class)->log('signed_out', User::class, $user->id, null, subject: $user, actor: $user);
+        }
         $user->tokens()->where('name', $app['name'])->delete();
         return true;
     }
@@ -88,6 +98,33 @@ class UserAuthService
         $user->tokens()->delete();
 
         return $this->userRepository->update($user->id, ['pin' => Hash::make($newPin), 'login_attempts' => 0]);
+    }
+
+    /**
+     * The signed-in user changes their own PIN. The current PIN must be right: a wrong one counts
+     * towards the same lock as sign-in (5 tries / 15 minutes), so this cannot be used to guess it.
+     * Every other session of the account (both apps) is signed out; the one in use stays.
+     */
+    public function changePin(User $user, string $currentPin, string $newPin, ?int $keepTokenId = null): void
+    {
+        $user->refresh();
+
+        if ($user->login_attempts >= 5 && $user->last_login_attempt && $user->last_login_attempt->diffInMinutes(now()) < 15) {
+            $this->events->record(SecurityEventService::ACCOUNT_LOCKED, $user->phone, ['actor' => 'user', 'actor_id' => $user->id, 'reason' => 'change_pin']);
+            throw ValidationException::withMessages(['current_pin' => ['Too many wrong PINs. Try again in 15 minutes.']]);
+        }
+
+        if (! Hash::check($currentPin, $user->pin)) {
+            $this->incrementLoginAttempts($user);
+            $this->events->record(SecurityEventService::FAILED_LOGIN, $user->phone, ['actor' => 'user', 'actor_id' => $user->id, 'reason' => 'change_pin']);
+            throw ValidationException::withMessages(['current_pin' => ['Your current PIN is not right.']]);
+        }
+
+        DB::transaction(function () use ($user, $newPin, $keepTokenId) {
+            $this->userRepository->update($user->id, ['pin' => Hash::make($newPin), 'login_attempts' => 0]);
+            $user->tokens()->when($keepTokenId, fn ($q) => $q->whereKeyNot($keepTokenId))->delete();
+            app(ActivityLogService::class)->log('changed_pin', User::class, $user->id, null, subject: $user, actor: $user);
+        });
     }
 
     /**

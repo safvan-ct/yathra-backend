@@ -1,5 +1,9 @@
 {{-- Day bar + trip list for one bus. Reloaded by AJAX after every change (route: backend.trips.list). --}}
-@php use App\Support\TripTimetable; @endphp
+@php
+    use App\Support\TripTimetable;
+    // Change bus: same operator only, never for Government buses (their trips go through depots).
+    $canChangeBus = $bus->operator?->type !== 'Government';
+@endphp
 
 <div class="card mb-3">
     <div class="card-body">
@@ -42,6 +46,7 @@
     <div class="card-body p-0">
         @forelse ($trips as $t)
             <div class="y-trip {{ $t['is_active'] ? '' : 'is-hidden' }}" data-trip="{{ $t['id'] }}"
+                @unless ($t['schedule']) data-movable="{{ $t['dep'] }}–{{ $t['arr'] }} · {{ $t['origin'] }} → {{ $t['destination'] }} · {{ $t['days_label'] }}" @endunless
                 data-days="{{ implode('', $t['days']) }}" data-dep="{{ $t['dep_min'] }}" data-arr="{{ $t['arr_min'] }}"
                 data-status="{{ $t['status'] }}" data-origin="{{ $t['origin'] }}" data-destination="{{ $t['destination'] }}">
                 <div class="y-layover d-none" aria-hidden="true"></div>
@@ -68,6 +73,7 @@
 
                     <div class="y-trip-state">
                         @include('backend.trips.partials.status', ['status' => $t['status']])
+                        @unless ($t['schedule'])
                         <button type="button" class="btn p-0 border-0 bg-transparent trip-toggle" data-id="{{ $t['id'] }}"
                             title="Click to {{ $t['is_active'] ? 'hide from' : 'show in' }} the app"
                             aria-label="{{ $t['is_active'] ? 'Shown in app' : 'Hidden from app' }}. Click to change">
@@ -77,8 +83,13 @@
                                 <span class="y-pill y-tone-bad"><i class="ti ti-eye-off"></i>Hidden</span>
                             @endif
                         </button>
+                        @endunless
                     </div>
 
+                    @if ($t['schedule'])
+                        <a class="btn btn-sm btn-light-primary y-trip-actions" href="{{ route('backend.schedules.edit', $t['schedule']['id']) }}"
+                            title="Part of a depot schedule. Change it there."><i class="ti ti-calendar-time me-1"></i>{{ $t['schedule']['name'] }}</a>
+                    @else
                     <div class="y-trip-actions btn-group">
                         <button type="button" class="btn btn-sm btn-light-success trip-open" data-copy="{{ $t['id'] }}" data-mode="return"
                             title="Add return trip" aria-label="Add return trip"><i class="ti ti-arrow-back-up"></i></button>
@@ -86,10 +97,15 @@
                             title="Duplicate" aria-label="Duplicate"><i class="ti ti-copy"></i></button>
                         <button type="button" class="btn btn-sm btn-light-primary trip-open" data-id="{{ $t['id'] }}"
                             title="Edit" aria-label="Edit"><i class="ti ti-edit"></i></button>
+                        @if ($canChangeBus)
+                        <button type="button" class="btn btn-sm btn-light-primary trip-change-bus" data-id="{{ $t['id'] }}"
+                            title="Change bus" aria-label="Change bus of {{ $t['dep'] }} {{ $t['origin'] }} → {{ $t['destination'] }}"><i class="ti ti-switch-horizontal"></i></button>
+                        @endif
                         <button type="button" class="btn btn-sm btn-light-danger trip-delete" data-id="{{ $t['id'] }}"
                             data-label="{{ $t['dep'] }} {{ $t['origin'] }} → {{ $t['destination'] }}"
                             title="Delete" aria-label="Delete"><i class="ti ti-trash"></i></button>
                     </div>
+                    @endif
                 </div>
             </div>
         @empty

@@ -1,6 +1,10 @@
 @extends('layouts.backend')
 
-@php use App\Support\TripTimetable; @endphp
+@php
+    use App\Support\TripTimetable;
+    $canMove = $depots->isNotEmpty() && collect($trips)->contains(fn ($t) => ! $t['schedule']);
+    $canChangeBus = $bus->operator?->type !== 'Government' && collect($trips)->contains(fn ($t) => ! $t['schedule']);
+@endphp
 
 @section('title', 'Trips · ' . $bus->bus_name)
 @section('crumb_section', 'Transit data · Fleet')
@@ -9,6 +13,16 @@
     <x-admin.page-head icon="bus" :title="'Trips · ' . $bus->bus_name"
         :subtitle="$bus->bus_number . ($bus->operator ? ' · ' . $bus->operator->name : '') . ($bus->total_seats ? ' · ' . $bus->total_seats . ' seats' : '') . ($bus->is_active ? '' : ' · bus is inactive')">
         <a href="{{ route('backend.buses.index') }}" class="btn btn-light"><i class="ti ti-arrow-left me-1"></i>Buses</a>
+        @if ($canMove)
+            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#moveModal">
+                <i class="ti ti-building-warehouse me-1"></i>Move to a depot
+            </button>
+        @endif
+        @if ($canChangeBus)
+            <button type="button" class="btn btn-outline-primary trip-change-bus">
+                <i class="ti ti-switch-horizontal me-1"></i>Change bus…
+            </button>
+        @endif
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#repeatModal">
             <i class="ti ti-repeat me-1"></i>Repeat…
         </button>
@@ -35,6 +49,14 @@
         </div>
         <div class="offcanvas-body" id="tripPanelBody"></div>
     </div>
+
+    @if ($canMove)
+        @include('backend.trips.partials.move_modal')
+    @endif
+
+    @if ($bus->operator?->type !== 'Government')
+        @include('backend.trips.partials.change_bus_modal')
+    @endif
 
     {{-- Repeat: many trips at once --}}
     <div class="modal fade" id="repeatModal" tabindex="-1" aria-labelledby="repeatTitle" aria-hidden="true">
@@ -184,6 +206,7 @@
             function reloadList() {
                 return $.get($list.data('url')).done((html) => { $list.html(html); decorate(); });
             }
+            $(document).on('trips:changed', reloadList); // fired by the change-bus modal
 
             // ---------- side panel ----------
             function openPanel(params) {

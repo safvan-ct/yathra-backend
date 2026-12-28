@@ -9,10 +9,11 @@ class Bus extends Model
 {
     use HasFactory, SoftDeletes;
 
-    public $dontLog = ['is_active'];
+    public $dontLog = []; // is_active changes are logged (who switched it off)
 
     protected $fillable = [
         'operator_id',
+        'depot_id', // home depot (Government buses); cleared when the operator changes
         'bus_name',
         'bus_number',
         'bus_number_code',
@@ -30,6 +31,12 @@ class Bus extends Model
     public function operator()
     {
         return $this->belongsTo(Operator::class);
+    }
+
+    /** Home depot (Government buses only). */
+    public function depot()
+    {
+        return $this->belongsTo(Depot::class);
     }
 
     public function crew()

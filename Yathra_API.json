@@ -4351,6 +4351,718 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "KSRTC Depot (Fleet)",
+            "item": [
+                {
+                    "name": "Day: Trips and Schedules",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/day?date=2026-12-28",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "day"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Set Day Status",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/trips/1/day-status",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "trips",
+                                "1",
+                                "day-status"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"date\": \"2026-12-28\",\n  \"status\": \"Late\",\n  \"delay_minutes\": 15\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Undo Day Status",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/trips/1/day-status?date=2026-12-28",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "trips",
+                                "1",
+                                "day-status"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Set Bus of a Schedule",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1/bus",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1",
+                                "bus"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"date\": \"2026-12-28\",\n  \"bus_number\": \"KL 15 A 1234\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Change Bus from a Trip on",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1/bus",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1",
+                                "bus"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"date\": \"2026-12-28\",\n  \"bus_id\": 1,\n  \"from_trip_id\": 5\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove Bus of a Schedule",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1/bus?date=2026-12-28",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1",
+                                "bus"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Cancel Schedule for a Day",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1/cancel",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1",
+                                "cancel"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"date\": \"2026-12-28\",\n  \"reason\": \"Strike\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Undo Cancel for a Day",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1/cancel?date=2026-12-28",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1",
+                                "cancel"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-28"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List KSRTC Buses",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/buses?search=KL&per_page=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "buses"
+                            ],
+                            "query": [
+                                {
+                                    "key": "search",
+                                    "value": "KL"
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List Schedules",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules?plan=week&per_page=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules"
+                            ],
+                            "query": [
+                                {
+                                    "key": "plan",
+                                    "value": "week"
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Draft Trips",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/draft?route_id=1&first=06:00&length=60&wait=10&count=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "draft"
+                            ],
+                            "query": [
+                                {
+                                    "key": "route_id",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "first",
+                                    "value": "06:00"
+                                },
+                                {
+                                    "key": "length",
+                                    "value": "60"
+                                },
+                                {
+                                    "key": "wait",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "count",
+                                    "value": "10"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add Schedule (every week)",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"MKD-TVK 1\",\n  \"service_type\": \"Ordinary\",\n  \"bus_id\": null,\n  \"trips\": [\n    {\n      \"route_id\": 1,\n      \"departure_time\": \"06:00\",\n      \"arrival_time\": \"07:00\"\n    },\n    {\n      \"route_id\": 2,\n      \"departure_time\": \"07:10\",\n      \"arrival_time\": \"08:10\"\n    }\n  ],\n  \"plan\": \"week\",\n  \"days_of_week\": [\n    1,\n    1,\n    1,\n    1,\n    1,\n    1,\n    1\n  ],\n  \"off_dates\": [\n    \"2027-01-26\"\n  ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Add Schedule (season)",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Sabarimala 1\",\n  \"service_type\": \"Ordinary\",\n  \"bus_id\": null,\n  \"trips\": [\n    {\n      \"route_id\": 1,\n      \"departure_time\": \"06:00\",\n      \"arrival_time\": \"07:00\"\n    },\n    {\n      \"route_id\": 2,\n      \"departure_time\": \"07:10\",\n      \"arrival_time\": \"08:10\"\n    }\n  ],\n  \"plan\": \"season\",\n  \"season\": \"Sabarimala\",\n  \"starts_on\": \"2026-12-28\",\n  \"ends_on\": \"2027-01-20\",\n  \"days_of_week\": [\n    1,\n    1,\n    1,\n    1,\n    1,\n    1,\n    1\n  ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Add Schedule (custom days)",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Pongal 1\",\n  \"service_type\": \"Ordinary\",\n  \"bus_id\": null,\n  \"trips\": [\n    {\n      \"route_id\": 1,\n      \"departure_time\": \"06:00\",\n      \"arrival_time\": \"07:00\"\n    },\n    {\n      \"route_id\": 2,\n      \"departure_time\": \"07:10\",\n      \"arrival_time\": \"08:10\"\n    }\n  ],\n  \"plan\": \"dates\",\n  \"dates\": [\n    \"2027-01-14\",\n    \"2027-01-15\"\n  ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Update Schedule",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"MKD-TVK 1\",\n  \"service_type\": \"Ordinary\",\n  \"bus_id\": null,\n  \"trips\": [\n    {\n      \"id\": 1,\n      \"route_id\": 1,\n      \"departure_time\": \"06:00\",\n      \"arrival_time\": \"07:00\"\n    },\n    {\n      \"id\": 2,\n      \"route_id\": 2,\n      \"departure_time\": \"07:10\",\n      \"arrival_time\": \"08:10\"\n    }\n  ],\n  \"plan\": \"week\",\n  \"days_of_week\": [\n    0,\n    1,\n    1,\n    1,\n    1,\n    1,\n    1\n  ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove Schedule",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/fleet/depot/schedules/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "fleet",
+                                "depot",
+                                "schedules",
+                                "1"
+                            ]
+                        }
+                    }
+                }
+            ]
         }
     ],
     "variable": [

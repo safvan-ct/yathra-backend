@@ -9,7 +9,7 @@ class Station extends Model
 {
     use HasFactory, SoftDeletes;
 
-    public $dontLog = ['is_active'];
+    public $dontLog = []; // is_active changes are logged (who switched it off)
 
     protected $fillable = ['city_id', 'parent_id', 'name', 'code', 'local_name', 'lat', 'long', 'type', 'is_parent', 'is_active'];
 

@@ -9,7 +9,7 @@ class Operator extends Model
 {
     use HasFactory, SoftDeletes;
 
-    public $dontLog = ['is_active', 'is_public'];
+    public $dontLog = []; // is_active and is_public changes are logged
 
     protected $fillable = [
         'name',

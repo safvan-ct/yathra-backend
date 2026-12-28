@@ -2,7 +2,10 @@
 namespace App\Services;
 
 use App\Models\Bus;
+use App\Models\Depot;
 use App\Models\TransitRoute;
+use App\Models\Trip;
+use App\Models\TripDate;
 use App\Repositories\Interfaces\TripRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -99,45 +102,100 @@ class TripService
         });
     }
 
-    public function create(array $data)
+    /** $siblings: ids of the same depot schedule, already checked against this trip (ScheduleService). */
+    public function create(array $data, array $siblings = [])
     {
-        $data = $this->normalize($data);
-        $this->validateTripInputs($data);
+        [$data, $special] = $this->withDates($this->normalize($data));
+        $this->validateTripInputs($data, $siblings, $special ?? []);
 
-        $trip = $this->tripRepository->create($data);
-        // if ($trip) {
-        //     $this->activityLogService->log('trip_created', 'App\\Models\\Trip', $trip->id, $trip->toArray());
-        // }
-        return $trip;
+        return DB::transaction(function () use ($data, $special) {
+            $trip = $this->tripRepository->create($data);
+            $this->saveDates($trip, $special ?? []);
+
+            return $trip;
+        });
     }
 
-    public function update(int $id, array $data)
+    /** $siblings: null for everyone but ScheduleService, because a schedule's trips change together. */
+    public function update(int $id, array $data, ?array $siblings = null)
     {
         $existing = $this->tripRepository->find($id);
         if (! $existing) {
             return null;
         }
+        if ($siblings === null) {
+            $this->refuseScheduled($existing);
+        }
 
-        $data   = $this->normalize($data);
+        [$data, $special] = $this->withDates($this->normalize($data));
         $merged = $this->normalize(array_merge($existing->toArray(), $data));
-        $this->validateTripInputs($merged, $id);
+        $this->validateTripInputs($merged, [$id, ...($siblings ?? [])], $special ?? $existing->specialDates->mapWithKeys(fn ($d) => [$d->date->toDateString() => $d->runs])->all());
 
-        $trip = $this->tripRepository->update($id, $data);
-        // if ($trip) {
-        //     $this->activityLogService->log('trip_updated', 'App\\Models\\Trip', $id, $trip->toArray());
-        // }
+        return DB::transaction(function () use ($existing, $id, $data, $special) {
+            if ($special !== null) {
+                $this->saveDates($existing, $special);
+            }
 
-        return $trip;
+            return $this->tripRepository->update($id, $data);
+        });
     }
 
-    public function delete(int $id)
+    /**
+     * Takes dates (runs only then) and off_dates (does not run then) out of $data.
+     * Picked dates replace the weekly plan: no weekdays, and starts_on / ends_on are the first and last date.
+     *
+     * @return array{0: array, 1: ?array<string, bool>} null when the caller sent neither, so they stay as they are
+     */
+    protected function withDates(array $data): array
     {
+        if (! array_key_exists('dates', $data) && ! array_key_exists('off_dates', $data)) {
+            return [$data, null];
+        }
+
+        $dates = array_values(array_unique((array) ($data['dates'] ?? [])));
+        $off   = $dates ? [] : (array) ($data['off_dates'] ?? []);
+        unset($data['dates'], $data['off_dates']);
+
+        if ($dates) {
+            $data = ['days_of_week' => array_fill(0, 7, 0), 'starts_on' => min($dates), 'ends_on' => max($dates)] + $data;
+        }
+
+        return [$data, array_fill_keys($dates, true) + array_fill_keys($off, false)];
+    }
+
+    /** @param array<string, bool> $special date => runs */
+    protected function saveDates(Trip $trip, array $special): void
+    {
+        $before = $trip->specialDates()->get()->mapWithKeys(fn ($d) => [$d->date->toDateString() => $d->runs])->all();
+        ksort($special);
+        if ($before === $special) {
+            return;
+        }
+
+        $trip->specialDates()->delete();
+        $trip->specialDates()->createMany(array_map(fn ($date, $runs) => ['date' => $date, 'runs' => $runs], array_keys($special), $special));
+        $trip->unsetRelation('specialDates');
+        $this->activityLogService->log('dates_changed', Trip::class, $trip->id, ['before' => $before, 'after' => $special]);
+    }
+
+    public function delete(int $id, bool $bySchedule = false)
+    {
+        if (! $bySchedule && ($trip = $this->tripRepository->find($id))) {
+            $this->refuseScheduled($trip);
+        }
         $deleted = $this->tripRepository->delete($id);
         // if ($deleted) {
         //     $this->activityLogService->log('trip_deleted', 'App\\Models\\Trip', $id, null);
         // }
 
         return $deleted;
+    }
+
+    protected function refuseScheduled(Trip $trip): void
+    {
+        if ($trip->schedule_id) {
+            throw ValidationException::withMessages(['id' => ["This trip is part of schedule {$trip->schedule?->name}. Change it there."]]);
+        }
     }
 
     public function getByDayIndex(int $dayIndex, array $filters = [], int $perPage = 15)
@@ -158,8 +216,7 @@ class TripService
 
     public function listTodayRunning(array $filters = [], int $perPage = 15)
     {
-        $dayIndex               = (int) now()->dayOfWeek; // 0 (Sun) - 6 (Sat)
-        $filters['day_index']   = $dayIndex;
+        $filters['runs_today']  = true;
         $filters['active_only'] = true;
         return $this->tripRepository->paginate($filters, $perPage);
     }
@@ -174,7 +231,7 @@ class TripService
         return $this->tripDay->apply($this->tripRepository->tripsAtStation($stationId));
     }
 
-    protected function validateTripInputs(array $data, ?int $excludeTripId = null): void
+    protected function validateTripInputs(array $data, array $excludeTripId = [], array $special = []): void
     {
         if (($data['arrival_time'] ?? null) <= ($data['departure_time'] ?? null)) {
             throw ValidationException::withMessages(['arrival_time' => ['arrival_time must be greater than departure_time.']]);
@@ -191,6 +248,38 @@ class TripService
             }
         }
 
+        $starts = $data['starts_on'] ?? null;
+        $ends   = $data['ends_on'] ?? null;
+        if ((bool) $starts !== (bool) $ends || ($starts && $ends < $starts)) {
+            throw ValidationException::withMessages(['ends_on' => ['Give the first and the last date of the season, in that order.']]);
+        }
+
+        $plan = (new Trip)->forceFill(['days_of_week' => $days, 'starts_on' => $starts, 'ends_on' => $ends]);
+        $plan->setRelation('specialDates', collect($special)->map(fn ($runs, $date) => new TripDate(['date' => $date, 'runs' => $runs]))->values());
+
+        $route = TransitRoute::find($data['route_id']);
+        if (! $route || ! $route->is_active) {
+            throw ValidationException::withMessages(['route_id' => ['Route must exist and be active.']]);
+        }
+
+        $stopped = ($data['status'] ?? 'Active') === 'Cancelled';
+        $depot   = empty($data['depot_id']) ? null : Depot::with('operator')->find($data['depot_id']);
+        if (! empty($data['depot_id'])) {
+            if (! $depot?->is_active || ! $depot->operator?->is_active) {
+                throw ValidationException::withMessages(['depot_id' => ['Pick a depot that is in use.']]);
+            }
+            if (! $stopped && $this->tripRepository->existsDepotDuplicate($depot->id, $route->id, (string) $data['departure_time'], $plan, $excludeTripId)) {
+                throw ValidationException::withMessages(['departure_time' => ['This depot already has a trip on this route at that time.']]);
+            }
+        }
+        if (empty($data['bus_id'])) {
+            if (! $depot) {
+                throw ValidationException::withMessages(['bus_id' => ['Pick a bus or a depot.']]);
+            }
+
+            return;
+        }
+
         $bus = Bus::with('operator')->find($data['bus_id']);
         if (! $bus || ! $bus->is_active) {
             throw ValidationException::withMessages(['bus_id' => ['Bus must exist and be active.']]);
@@ -200,17 +289,16 @@ class TripService
             throw ValidationException::withMessages(['bus_id' => ['Bus must belong to an active operator.']]);
         }
 
-        $route = TransitRoute::find($data['route_id']);
-        if (! $route || ! $route->is_active) {
-            throw ValidationException::withMessages(['route_id' => ['Route must exist and be active.']]);
+        if ($depot && $depot->operator_id !== $bus->operator_id) {
+            throw ValidationException::withMessages(['depot_id' => ['The depot and the bus belong to different operators.']]);
         }
 
         if ($this->tripRepository->existsDuplicate((int) $data['bus_id'], (int) $data['route_id'], (string) $data['departure_time'], $excludeTripId)) {
             throw ValidationException::withMessages(['departure_time' => ['Duplicate trip exists for the same bus, route and departure_time.']]);
         }
 
-        if (($data['status'] ?? 'Active') !== 'Cancelled'
-            && $this->tripRepository->hasOverlap((int) $data['bus_id'], (string) $data['departure_time'], (string) $data['arrival_time'], $excludeTripId, $days)) {
+        if (! $stopped
+            && $this->tripRepository->hasOverlap((int) $data['bus_id'], (string) $data['departure_time'], (string) $data['arrival_time'], $excludeTripId, $plan)) {
             throw ValidationException::withMessages(['departure_time' => ['Trip overlaps with an existing trip for this bus.']]);
         }
 

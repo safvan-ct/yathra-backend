@@ -3,31 +3,31 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\TripSubstitution;
 use App\Repositories\Interfaces\TripSubstitutionRepositoryInterface;
+use App\Services\Fleet\FleetScope;
 
-/** Limited to trips of the operator's own (not removed) buses. */
+/** Limited to the (not removed) trips of the scope; onDate takes trip ids, the caller decides whose. */
 class TripSubstitutionRepository implements TripSubstitutionRepositoryInterface
 {
     private const RELATIONS = ['trip.bus', 'trip.route.origin', 'trip.route.destination', 'substituteBus'];
 
-    protected function owned(int $operatorId)
+    protected function owned(FleetScope $scope)
     {
-        return TripSubstitution::with(self::RELATIONS)
-            ->whereHas('trip.bus', fn ($q) => $q->where('operator_id', $operatorId));
+        return TripSubstitution::with(self::RELATIONS)->whereIn('trip_id', $scope->trips()->select('trips.id'));
     }
 
-    public function upcoming(int $operatorId, string $fromDate)
+    public function upcoming(FleetScope $scope, string $fromDate)
     {
-        return $this->owned($operatorId)->whereDate('date', '>=', $fromDate)->orderBy('date')->orderBy('id')->get();
+        return $this->owned($scope)->whereDate('date', '>=', $fromDate)->orderBy('date')->orderBy('id')->get();
     }
 
-    public function onDate(int $operatorId, string $date)
+    public function onDate(array $tripIds, string $date)
     {
-        return $this->owned($operatorId)->with('substituteBus.crew')->whereDate('date', $date)->get();
+        return TripSubstitution::with('substituteBus.crew')->whereIn('trip_id', $tripIds)->whereDate('date', $date)->get();
     }
 
-    public function find(int $operatorId, int $id)
+    public function find(FleetScope $scope, int $id)
     {
-        return $this->owned($operatorId)->find($id);
+        return $this->owned($scope)->find($id);
     }
 
     public function existsFor(int $tripId, string $date): bool

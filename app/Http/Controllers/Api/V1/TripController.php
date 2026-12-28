@@ -21,7 +21,7 @@ class TripController
 
     public function index(Request $request): JsonResponse
     {
-        $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']), $request->perPage());
+        $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']) + ['current' => true], $request->perPage());
         $this->tripDay->apply($trips);
 
         return ApiResponse::paginated(TripResource::collection($trips), 'Trips retrieved', 200);

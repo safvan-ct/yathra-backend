@@ -33,7 +33,12 @@ class FleetBusService
 
         if (! empty($filters['free_for_trip'])) {
             $date = Carbon::createFromFormat('Y-m-d', $filters['date'])->startOfDay();
-            $query->where('is_active', true)->whereNotIn('id', $this->day->unfitBusIds($operatorId, (int) $filters['free_for_trip'], $date));
+            $query->where('is_active', true)->whereNotIn('id', $this->day->unfitBusIds(FleetScope::owner($operatorId), (int) $filters['free_for_trip'], $date));
+        }
+
+        // Depot staff: that depot's home buses first. Owners never send it, so their order is unchanged.
+        if (! empty($filters['depot_first'])) {
+            $query->orderByRaw('CASE WHEN depot_id = ? THEN 0 ELSE 1 END', [(int) $filters['depot_first']]);
         }
 
         return $query->orderBy('bus_number')->orderBy('id')->paginate($perPage);

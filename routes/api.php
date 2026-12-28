@@ -76,6 +76,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [Fleet\AuthController::class, 'me']);
         });
 
+        // Own PIN: its own tight limit on top of the sign-in lock (a wrong current PIN counts towards it).
+        Route::post('/change-pin', [Fleet\AuthController::class, 'changePin'])->middleware(['auth:sanctum', 'abilities:fleet', 'throttle:5,1,fleet-change-pin']);
+
         Route::middleware(['auth:sanctum', 'fleet', 'throttle:api-read'])->group(function () {
             Route::get('dashboard', [Fleet\DayController::class, 'dashboard']);
             Route::get('day', [Fleet\DayController::class, 'show']);
@@ -120,6 +123,25 @@ Route::prefix('v1')->group(function () {
             Route::post('entries', [Fleet\MoneyController::class, 'store']);
             Route::put('entries/{id}', [Fleet\MoneyController::class, 'update']);
             Route::delete('entries/{id}', [Fleet\MoneyController::class, 'destroy']);
+        });
+
+        // Depot staff (Government operators): trips passing their station, and their own depot's timetable.
+        Route::prefix('depot')->middleware(['auth:sanctum', 'depot', 'throttle:api-read'])->group(function () {
+            Route::get('day', [Fleet\DepotController::class, 'day']);
+            Route::get('schedules', [Fleet\DepotController::class, 'index']);
+            Route::get('schedules/draft', [Fleet\DepotController::class, 'draft']);
+            Route::get('buses', [Fleet\DepotController::class, 'buses']);
+        });
+        Route::prefix('depot')->middleware(['auth:sanctum', 'depot', 'throttle:api-write'])->whereNumber('id')->group(function () {
+            Route::post('schedules', [Fleet\DepotController::class, 'store']);
+            Route::put('schedules/{id}', [Fleet\DepotController::class, 'update']);
+            Route::delete('schedules/{id}', [Fleet\DepotController::class, 'destroy']);
+            Route::put('trips/{id}/day-status', [Fleet\DepotController::class, 'saveStatus']);
+            Route::delete('trips/{id}/day-status', [Fleet\DepotController::class, 'undoStatus']);
+            Route::put('schedules/{id}/cancel', [Fleet\DepotController::class, 'cancelDay']);
+            Route::delete('schedules/{id}/cancel', [Fleet\DepotController::class, 'undoCancelDay']);
+            Route::put('schedules/{id}/bus', [Fleet\DepotController::class, 'setBus']);
+            Route::delete('schedules/{id}/bus', [Fleet\DepotController::class, 'removeBus']);
         });
     });
 

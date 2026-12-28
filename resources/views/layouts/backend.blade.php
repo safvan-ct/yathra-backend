@@ -72,7 +72,7 @@
     </style>
 
     {{-- Yathra admin theme: must stay after every other stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=16" />
+    <link rel="stylesheet" href="{{ asset('backend/css/admin.css') }}?v=18" />
 
     @stack('styles')
 </head>
@@ -109,6 +109,7 @@
             ['label' => 'Transit Routes', 'icon' => 'route', 'route' => 'backend.transit-routes.index', 'match' => 'backend.transit-routes.*', 'visible' => $canData],
             ['label' => 'Fleet', 'icon' => 'bus', 'visible' => $canData, 'children' => [
                 ['label' => 'Operators', 'route' => 'backend.operators.index', 'match' => 'backend.operators.*'],
+                ['label' => 'Depots', 'route' => 'backend.depots.index', 'match' => ['backend.depots.*', 'backend.schedules.*']],
                 ['label' => 'Buses & Trips', 'route' => 'backend.buses.index', 'match' => ['backend.buses.*', 'backend.trips.*']],
                 ['label' => 'Removed', 'route' => 'backend.removed.index', 'match' => 'backend.removed.*'],
             ]],

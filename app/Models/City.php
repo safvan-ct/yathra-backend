@@ -9,7 +9,7 @@ class City extends Model
 {
     use HasFactory, SoftDeletes;
 
-    public $dontLog = ['is_active'];
+    public $dontLog = []; // is_active changes are logged (who switched it off)
 
     protected $fillable = ['district_id', 'name', 'local_name', 'code', 'is_active'];
 

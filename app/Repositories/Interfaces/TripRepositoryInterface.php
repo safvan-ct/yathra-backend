@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Interfaces;
 
+use App\Models\Trip;
+
 interface TripRepositoryInterface
 {
     public function paginate(array $filters = [], int $perPage = 15);
@@ -10,8 +12,9 @@ interface TripRepositoryInterface
     public function update(int $id, array $data);
     public function delete(int $id);
 
-    public function existsDuplicate(int $busId, int $routeId, string $departureTime, ?int $excludeId = null): bool;
-    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, ?int $excludeId = null, ?array $days = null): bool;
+    public function existsDuplicate(int $busId, int $routeId, string $departureTime, int|array|null $excludeId = null): bool;
+    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, int|array|null $excludeId = null, ?Trip $plan = null): bool;
+    public function existsDepotDuplicate(int $depotId, int $routeId, string $departureTime, Trip $plan, int|array|null $excludeId = null): bool;
 
     public function tripBusesByWaitTime(int $from, int $to);
     public function tripBusesWithoutWait(int $from, int $to);

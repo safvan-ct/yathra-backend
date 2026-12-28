@@ -281,7 +281,7 @@ class SuggestionController extends Controller
                 ? ['label' => 'Stop ' . ($node->station->name ?? "#{$id}") . ' on the route', 'url' => route('backend.transit-routes.edit', $node->route_id)]
                 : null,
             Trip::class => ($trip = Trip::find($id))
-                ? ['label' => "Trip at " . Carbon::parse($trip->departure_time)->format('H:i'), 'url' => route('backend.trips.index', ['bus_id' => $trip->bus_id])]
+                ? ['label' => "Trip at " . Carbon::parse($trip->departure_time)->format('H:i'), 'url' => $trip->schedule_id ? route('backend.schedules.edit', $trip->schedule_id) : route('backend.trips.index', ['bus_id' => $trip->bus_id])]
                 : null,
             default => null,
         };

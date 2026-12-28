@@ -42,6 +42,10 @@
                 </div>
             </div>
             <div class="y-cust-actions">
+                <a class="btn btn-light btn-sm" href="{{ route('backend.activity-logs.index', ['actor' => 'user:' . $user->id, 'range' => 'all']) }}"
+                    title="Everything this person did, in the activity log"><i class="ti ti-history me-1" aria-hidden="true"></i>Activity</a>
+                <a class="btn btn-light btn-sm" href="{{ route('backend.activity-logs.index', ['type' => 'User', 'record' => $user->id, 'range' => 'all']) }}"
+                    title="Changes made to this account (blocks, phone views, edits)"><i class="ti ti-file-text me-1" aria-hidden="true"></i>Account history</a>
                 @if ($locked)
                     <button type="button" class="btn btn-light-warning btn-sm" data-cust-action="{{ route('backend.customers.clear-lock', $user->id) }}"
                         data-confirm-title="Clear the login lock for {{ $name }}?" data-confirm-text="They can try their PIN again straight away."

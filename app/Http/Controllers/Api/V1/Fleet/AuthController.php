@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers\Api\V1\Fleet;
 
+use App\Http\Requests\Fleet\ChangePinRequest;
 use App\Http\Requests\UserLoginRequest;
 use App\Http\Resources\ApiResponse;
 use App\Models\User;
@@ -8,7 +9,7 @@ use App\Services\UserAuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Bus owner login (same phone + PIN as the passenger app, separate token). */
+/** Bus owner and depot staff login (same phone + PIN as the passenger app, separate token). */
 class AuthController
 {
     public function __construct(protected UserAuthService $userAuthService) {}
@@ -33,7 +34,20 @@ class AuthController
         return ApiResponse::success(null, 'Logout successful');
     }
 
-    // Works before an admin links the account: operator is null until then.
+    /** Change the signed-in user's PIN; other sessions are signed out, this one stays. */
+    public function changePin(ChangePinRequest $request): JsonResponse
+    {
+        $this->userAuthService->changePin(
+            $request->user(),
+            $request->input('current_pin'),
+            $request->input('pin'),
+            $request->user()->currentAccessToken()?->id
+        );
+
+        return ApiResponse::success(null, 'PIN changed. Use the new PIN next time you sign in.');
+    }
+
+    // Works before an admin links the account: operator and depot are null until then.
     public function me(Request $request): JsonResponse
     {
         return ApiResponse::success($this->profile($request->user()), 'Owner retrieved');
@@ -41,11 +55,14 @@ class AuthController
 
     protected function profile(User $user): array
     {
-        $operator = $user->operator;
+        $depot    = $user->depot?->is_active && $user->depot->operator?->is_active ? $user->depot : null;
+        $operator = $depot ? $depot->operator : $user->operator;
 
         return [
             'user'     => $user->only(['id', 'name', 'phone']),
             'operator' => $operator && $operator->is_active ? $operator->only(['id', 'name', 'type', 'phone']) : null,
+            // Set for depot staff only; their pages use fleet/depot/*.
+            'depot'    => $depot ? $depot->only(['id', 'name', 'code']) + ['station' => $depot->station?->only(['id', 'name'])] : null,
         ];
     }
 }

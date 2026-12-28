@@ -2,14 +2,17 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\Trip;
+use App\Models\TripDate;
 use App\Repositories\Interfaces\TripRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
 class TripRepository implements TripRepositoryInterface
 {
+    private const RELATIONS = ['bus.operator', 'depot.operator', 'route.origin', 'route.destination', 'specialDates'];
+
     public function paginate(array $filters = [], int $perPage = 15)
     {
-        $query = Trip::query()->with(['bus.operator', 'route.origin', 'route.destination']);
+        $query = Trip::query()->with(self::RELATIONS);
 
         if (! empty($filters['route_id'])) {
             $query->where('route_id', $filters['route_id']);
@@ -20,7 +23,8 @@ class TripRepository implements TripRepositoryInterface
         }
 
         if (! empty($filters['operator_id'])) {
-            $query->whereHas('bus', fn($q) => $q->where('operator_id', $filters['operator_id']));
+            $query->where(fn ($q) => $q->whereHas('bus', fn ($b) => $b->where('operator_id', $filters['operator_id']))
+                ->orWhereHas('depot', fn ($d) => $d->where('operator_id', $filters['operator_id'])));
         }
 
         if (! empty($filters['status'])) {
@@ -29,6 +33,21 @@ class TripRepository implements TripRepositoryInterface
 
         if (isset($filters['active_only']) && (bool) $filters['active_only']) {
             $query->whereIn('status', ['Active', 'Delayed']);
+        }
+
+        if (! empty($filters['current'])) { // without seasons that are over
+            $query->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()));
+        }
+
+        // Same rule as Trip::runsOn(), in SQL so the pages are right.
+        if (! empty($filters['runs_today'])) {
+            $today = today()->toDateString();
+            $day   = today()->dayOfWeek;
+            $on    = fn (bool $runs) => TripDate::whereColumn('trip_id', 'trips.id')->whereDate('date', $today)->where('runs', $runs);
+            $query->whereNotExists($on(false))->where(fn ($q) => $q->whereExists($on(true))
+                ->orWhere(fn ($w) => $w->whereRaw("JSON_EXTRACT(days_of_week, '$[$day]') = true")
+                    ->where(fn ($s) => $s->whereNull('starts_on')->orWhereDate('starts_on', '<=', $today))
+                    ->where(fn ($s) => $s->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))));
         }
 
         if (isset($filters['day_index'])) {
@@ -41,7 +60,7 @@ class TripRepository implements TripRepositoryInterface
 
     public function find(int $id)
     {
-        return Trip::with(['bus.operator', 'route.origin', 'route.destination'])->find($id);
+        return Trip::with(self::RELATIONS)->find($id);
     }
 
     public function create(array $data)
@@ -57,7 +76,7 @@ class TripRepository implements TripRepositoryInterface
         }
 
         $trip->update($data);
-        return $trip->fresh(['bus.operator', 'route.origin', 'route.destination']);
+        return $trip->fresh(self::RELATIONS);
     }
 
     public function delete(int $id)
@@ -70,7 +89,7 @@ class TripRepository implements TripRepositoryInterface
         return $trip->delete();
     }
 
-    public function existsDuplicate(int $busId, int $routeId, string $departureTime, ?int $excludeId = null): bool
+    public function existsDuplicate(int $busId, int $routeId, string $departureTime, int|array|null $excludeId = null): bool
     {
         $query = Trip::query()
             ->where('bus_id', $busId)
@@ -79,17 +98,17 @@ class TripRepository implements TripRepositoryInterface
             ->whereNull('deleted_at');
 
         if ($excludeId) {
-            $query->where('id', '!=', $excludeId);
+            $query->whereNotIn('id', (array) $excludeId);
         }
 
         return $query->exists();
     }
 
     /**
-     * Same bus, overlapping times, and (when $days is given) at least one run day in common.
-     * Trips on different days (e.g. Mon–Fri vs weekends) at the same time do not clash.
+     * Same bus, overlapping times, and (when $plan is given) at least one date on which both run.
+     * Trips on different days or in different seasons at the same time do not clash.
      */
-    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, ?int $excludeId = null, ?array $days = null): bool
+    public function hasOverlap(int $busId, string $departureTime, string $arrivalTime, int|array|null $excludeId = null, ?Trip $plan = null): bool
     {
         $query = Trip::query()
             ->where('bus_id', $busId)
@@ -98,22 +117,34 @@ class TripRepository implements TripRepositoryInterface
             ->whereRaw('? < arrival_time AND ? > departure_time', [$departureTime, $arrivalTime]);
 
         if ($excludeId) {
-            $query->where('id', '!=', $excludeId);
+            $query->whereNotIn('id', (array) $excludeId);
         }
 
-        if ($days === null) {
+        if ($plan === null) {
             return $query->exists();
         }
 
-        return $query->get(['id', 'days_of_week'])->contains(function ($trip) use ($days) {
-            $other = (array) $trip->days_of_week;
-            for ($i = 0; $i < 7; $i++) {
-                if (! empty($days[$i]) && ! empty($other[$i])) {
-                    return true;
-                }
-            }
-            return false;
-        });
+        return $query->with('specialDates')->get()->contains(fn (Trip $trip) => $trip->sharesDayWith($plan));
+    }
+
+    /** The depot already has this route at this time on a shared date. */
+    public function existsDepotDuplicate(int $depotId, int $routeId, string $departureTime, Trip $plan, int|array|null $excludeId = null): bool
+    {
+        return Trip::with('specialDates')
+            ->where('depot_id', $depotId)->where('route_id', $routeId)->where('departure_time', $departureTime)
+            ->where('status', '!=', 'Cancelled')
+            ->when($excludeId, fn ($q) => $q->whereNotIn('id', (array) $excludeId))
+            ->get()->contains(fn (Trip $trip) => $trip->sharesDayWith($plan));
+    }
+
+    /** Not removed, not a season that is over. A trip without a bus needs a depot in use. */
+    protected function visible($query, bool $activeBus = false): void
+    {
+        $query->whereNull('ts.deleted_at')
+            ->where(fn ($q) => $q->whereNull('ts.ends_on')->orWhere('ts.ends_on', '>=', today()->toDateString()))
+            ->where(fn ($q) => $q
+                ->where(fn ($b) => $b->whereNotNull('b.id')->whereNull('b.deleted_at')->when($activeBus, fn ($a) => $a->where('b.is_active', true)))
+                ->orWhere(fn ($d) => $d->whereNull('ts.bus_id')->where('ts.is_active', true)->where('dep.is_active', true)->whereNull('dep.deleted_at')));
     }
 
     public function tripBusesByWaitTime(int $from, int $to)
@@ -121,22 +152,29 @@ class TripRepository implements TripRepositoryInterface
         $waitInSec = 45;
 
         return DB::table('trips as ts')
-            ->join('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->leftJoin('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->leftJoin('depots as dep', 'dep.id', '=', 'ts.depot_id')
+            ->leftJoin('operators as dop', 'dop.id', '=', 'dep.operator_id')
             ->join('routes as r', 'r.id', '=', 'ts.route_id')
             ->join('route_nodes as rn_from', fn($join) => $join->on('rn_from.route_id', '=', 'ts.route_id')->where('rn_from.station_id', $from))
             ->join('route_nodes as rn_to', fn($join) => $join->on('rn_to.route_id', '=', 'ts.route_id')->where('rn_to.station_id', $to))
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
             ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
-            ->whereNull('ts.deleted_at')
-            ->whereNull('b.deleted_at')
+            ->where(fn ($q) => $this->visible($q))
 
             ->select([
                 'ts.id as trip_id',
+                'ts.bus_id',
                 'b.bus_name',
                 'b.bus_number',
                 'b.bus_color',
                 'ts.days_of_week', // JSON array Sun..Sat
+                'ts.starts_on',
+                'ts.ends_on',
+                'ts.season',
+                'ts.service_type',
+                'dop.name as depot_operator',
                 'r.distance as total_distance_km',
 
                 // distance between stops
@@ -352,22 +390,29 @@ class TripRepository implements TripRepositoryInterface
         $time     = $now->subMinutes(15)->format('H:i:s');
 
         return DB::table('trips as ts')
-            ->join('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->leftJoin('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->leftJoin('depots as dep', 'dep.id', '=', 'ts.depot_id')
+            ->leftJoin('operators as dop', 'dop.id', '=', 'dep.operator_id')
             ->join('routes as r', 'r.id', '=', 'ts.route_id')
             ->join('route_nodes as rn_from', fn($join) => $join->on('rn_from.route_id', '=', 'ts.route_id')->where('rn_from.station_id', $from))
             ->join('route_nodes as rn_to', fn($join) => $join->on('rn_to.route_id', '=', 'ts.route_id')->where('rn_to.station_id', $to))
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
             ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
-            ->whereNull('ts.deleted_at')
-            ->whereNull('b.deleted_at')
+            ->where(fn ($q) => $this->visible($q))
 
             ->select([
                 'ts.id as trip_id',
+                'ts.bus_id',
                 'b.bus_name',
                 'b.bus_number',
                 'b.bus_color',
                 'ts.days_of_week', // JSON array Sun..Sat
+                'ts.starts_on',
+                'ts.ends_on',
+                'ts.season',
+                'ts.service_type',
+                'dop.name as depot_operator',
                 'r.distance as total_distance_km',
 
                 // distance between the two stations
@@ -537,6 +582,7 @@ class TripRepository implements TripRepositoryInterface
             ->orderByRaw("CASE WHEN departure_time_raw >= ? THEN 0 ELSE 1 END", [$time])
             // ->orderByRaw("CASE WHEN departure_time_raw >= SUBTIME(CURTIME(), '00:15:00') THEN 0 ELSE 1 END") // upcoming first, past later
             ->orderBy('departure_time_raw')
+            ->orderBy('ts.id') // same time: always the same order
             ->get();
     }
 
@@ -555,7 +601,9 @@ class TripRepository implements TripRepositoryInterface
         $atStation = "SEC_TO_TIME(MOD(TIME_TO_SEC(ts.departure_time) + ROUND(rn.distance_from_origin / NULLIF(r.distance, 0) * {$tripSeconds}), 86400))";
 
         return DB::table('trips as ts')
-            ->join('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->leftJoin('buses as b', 'b.id', '=', 'ts.bus_id')
+            ->leftJoin('depots as dep', 'dep.id', '=', 'ts.depot_id')
+            ->leftJoin('operators as dop', 'dop.id', '=', 'dep.operator_id')
             ->join('routes as r', 'r.id', '=', 'ts.route_id')
             ->join('route_nodes as rn', 'rn.route_id', '=', 'ts.route_id')
             ->join('stations as o', 'o.id', '=', 'r.origin_id')
@@ -563,9 +611,7 @@ class TripRepository implements TripRepositoryInterface
             ->where(fn($q) => $q->where('rn.station_id', $stationId)
                 ->orWhereIn('rn.station_id', fn($sub) => $sub->select('id')->from('stations')->where('parent_id', $stationId)))
             ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
-            ->whereNull('ts.deleted_at')
-            ->whereNull('b.deleted_at')
-            ->where('b.is_active', true)
+            ->where(fn ($q) => $this->visible($q, true))
             ->select([
                 'ts.id as trip_id',
                 'b.id as bus_id',
@@ -573,6 +619,11 @@ class TripRepository implements TripRepositoryInterface
                 'b.bus_number',
                 'b.bus_color',
                 'ts.days_of_week', // JSON array Sun..Sat
+                'ts.starts_on',
+                'ts.ends_on',
+                'ts.season',
+                'ts.service_type',
+                'dop.name as depot_operator',
                 DB::raw("JSON_EXTRACT(ts.days_of_week, '$[$dayIndex]') as is_running_today"),
                 'o.name as origin_name',
                 'd.name as destination_name',
@@ -585,6 +636,7 @@ class TripRepository implements TripRepositoryInterface
                 DB::raw("DATE_FORMAT({$atStation}, '%h:%i %p') as time_at_stop"),
             ])
             ->orderBy('time_at_stop_raw')
+            ->orderBy('ts.id') // same time: always the same order
             ->get();
     }
 }

@@ -14,7 +14,7 @@ class Staff extends Authenticatable
 {
     use HasFactory, Notifiable, HasApiTokens;
 
-    public $dontLog = ['is_active', 'password', 'remember_token', 'login_attempts', 'last_login_attempt'];
+    public $dontLog = ['password', 'remember_token', 'login_attempts', 'last_login_attempt'];
 
     protected $table = 'staffs';
 

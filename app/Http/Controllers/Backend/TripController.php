@@ -3,10 +3,12 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
+use App\Models\Depot;
 use App\Models\TransitRoute;
 use App\Models\Trip;
 use App\Services\BusService;
 use App\Services\TransitRouteService;
+use App\Services\TripBusService;
 use App\Services\TripService;
 use App\Support\TripTimetable;
 use Illuminate\Http\Request;
@@ -27,7 +29,10 @@ class TripController extends Controller
             $bus = Bus::with('operator')->find($request->integer('bus_id'));
             abort_if(! $bus, 404);
 
-            return view('backend.trips.timetable', ['bus' => $bus] + TripTimetable::forBus($bus->id));
+            // A Government bus: its trips can move to a depot, where they are handled as schedules.
+            $depots = $bus->operator?->type === 'Government' ? Depot::where('operator_id', $bus->operator_id)->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+
+            return view('backend.trips.timetable', ['bus' => $bus, 'depots' => $depots] + TripTimetable::forBus($bus->id));
         }
 
         return view('backend.trips.index');
@@ -53,12 +58,12 @@ class TripController extends Controller
 
         return DataTables::of($query)
             ->addIndexColumn()
-            ->addColumn('bus_label', fn ($row) => e(($row->bus->bus_name ?? '?') . ' · ' . ($row->bus->bus_number ?? '')))
+            ->addColumn('bus_label', fn ($row) => e($row->bus ? $row->bus->bus_name . ' · ' . $row->bus->bus_number : ($row->depot->name ?? '?') . ' depot · ' . $row->service_type))
             ->addColumn('time', fn ($row) => substr($row->departure_time, 0, 5) . ' → ' . substr($row->arrival_time, 0, 5))
             ->addColumn('route_label', fn ($row) => e(($row->route->origin->name ?? '?') . ' → ' . ($row->route->destination->name ?? '?')))
-            ->addColumn('days_label', fn ($row) => TripTimetable::daysLabel((array) $row->days_of_week))
+            ->addColumn('days_label', fn ($row) => e(TripTimetable::planLabel($row)))
             ->addColumn('status_pill', fn ($row) => view('backend.trips.partials.status', ['status' => $row->status])->render())
-            ->addColumn('action', fn ($row) => '<a class="btn btn-sm btn-light-primary" href="' . route('backend.trips.index', ['bus_id' => $row->bus_id]) . '" title="Open timetable" aria-label="Open timetable"><i class="ti ti-calendar-time"></i></a>')
+            ->addColumn('action', fn ($row) => '<a class="btn btn-sm btn-light-primary" href="' . ($row->schedule_id ? route('backend.schedules.edit', $row->schedule_id) : route('backend.trips.index', ['bus_id' => $row->bus_id])) . '" title="Open timetable" aria-label="Open timetable"><i class="ti ti-calendar-time"></i></a>')
             ->rawColumns(['status_pill', 'action'])
             ->make(true);
     }
@@ -150,6 +155,39 @@ class TripController extends Controller
         );
 
         return response()->json(['message' => count($created) . ' trips added', 'count' => count($created)]);
+    }
+
+    /** Buses a trip of this bus can move to: active buses of the same operator (none for Government). */
+    public function otherBuses(int $busId)
+    {
+        $bus = Bus::with('operator')->find($busId);
+        abort_if(! $bus, 404);
+        if ($bus->operator?->type === 'Government') {
+            return response()->json([]);
+        }
+
+        return response()->json(Bus::where('operator_id', $bus->operator_id)->whereKeyNot($bus->id)->where('is_active', true)
+            ->withCount('trips')->orderBy('bus_name')->orderBy('id')->get()
+            ->map(fn (Bus $b) => ['value' => $b->id, 'label' => "{$b->bus_number} · {$b->bus_name} — {$b->trips_count} " . str('trip')->plural($b->trips_count)]));
+    }
+
+    /** Move picked weekly trips to another bus of the same operator. */
+    public function changeBus(Request $request, TripBusService $buses)
+    {
+        $v = $request->validate([
+            'bus_id'     => 'required|integer',
+            'to_bus_id'  => 'required|integer',
+            'trip_ids'   => 'required|array|min:1|max:200',
+            'trip_ids.*' => 'integer',
+        ], ['trip_ids.required' => 'Tick at least one trip.', 'to_bus_id.required' => 'Pick the bus to move them to.']);
+        $from = Bus::findOrFail($v['bus_id']);
+        $to   = Bus::find($v['to_bus_id']) ?? abort(422, 'That bus no longer exists.');
+
+        $result = $buses->change($from, $to, $v['trip_ids']);
+        $count  = count($result['moved']);
+        $message = $count ? "Moved {$count} " . str('trip')->plural($count) . " to {$to->bus_name}." : 'No trip was moved.';
+
+        return response()->json(['message' => $message] + $result, $count ? 200 : 422);
     }
 
     public function toggleStatus(Request $request, $id)

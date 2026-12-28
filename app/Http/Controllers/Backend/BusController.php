@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
+use App\Models\Bus;
 use App\Services\BusService;
 use App\Services\OperatorService;
 use Illuminate\Http\Request;
@@ -17,6 +18,23 @@ class BusController extends Controller
     public function index()
     {
         return view('backend.buses.index');
+    }
+
+    /** Choices for "Usual bus" on the schedule form: buses in use, of one operator. */
+    public function search(Request $request)
+    {
+        $request->validate(['operator_id' => 'required|integer', 'q' => 'nullable|string|max:100']);
+        $words = trim((string) $request->query('q'));
+        $code  = preg_replace('/[^A-Z0-9]/', '', strtoupper($words)); // "kl-15 a" finds "KL 15 A 1234"
+
+        return response()->json(Bus::where('operator_id', $request->integer('operator_id'))
+            ->where('is_active', true)
+            ->when($words !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('bus_name', 'like', "%{$words}%")
+                ->when($code !== '', fn ($c) => $c->orWhere('bus_number_code', 'like', "%{$code}%"))))
+            ->orderBy('bus_number')->limit(50)->get()
+            ->map(fn (Bus $bus) => ['value' => $bus->id, 'label' => "{$bus->bus_number} · {$bus->bus_name}"])
+            ->prepend(['value' => '', 'label' => 'No usual bus']));
     }
 
     public function datatable(Request $request)

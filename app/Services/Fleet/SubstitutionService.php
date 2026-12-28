@@ -17,22 +17,22 @@ class SubstitutionService
         protected FleetDayService $day
     ) {}
 
-    public function upcoming(int $operatorId)
+    public function upcoming(FleetScope $scope)
     {
-        return $this->substitutions->upcoming($operatorId, today()->toDateString());
+        return $this->substitutions->upcoming($scope, today()->toDateString());
     }
 
-    public function create(int $operatorId, int $userId, array $data): TripSubstitution
+    public function create(FleetScope $scope, int $userId, array $data): TripSubstitution
     {
-        return DB::transaction(function () use ($operatorId, $userId, $data) {
-            $this->day->lock($operatorId);
-            $bus = Bus::where('operator_id', $operatorId)->find($data['substitute_bus_id']);
+        return DB::transaction(function () use ($scope, $userId, $data) {
+            $scope->lock();
+            $bus = Bus::where('operator_id', $scope->operatorId)->find($data['substitute_bus_id']);
             if (! $bus || ! $bus->is_active) {
                 $this->fail('substitute_bus_id', 'Pick one of your active buses.');
             }
 
             $date = Carbon::createFromFormat('Y-m-d', $data['date'])->startOfDay();
-            $row  = $this->day->tripsOn($operatorId, $date)->first(fn ($r) => $r['trip']->id === (int) $data['trip_id']);
+            $row  = $this->day->tripsOn($scope, $date)->first(fn ($r) => $r['trip']->id === (int) $data['trip_id']);
 
             if (! $row) {
                 $this->fail('trip_id', 'This trip does not run on that date.');
@@ -52,7 +52,7 @@ class SubstitutionService
                 $this->fail('substitute_bus_id', 'Pick a different bus from the usual one.');
             }
 
-            $this->day->refuseIfBusy($operatorId, $bus, $trip, $date, 'substitute_bus_id');
+            $this->day->refuseIfBusy($bus, $trip, $date, 'substitute_bus_id');
 
             return $this->substitutions->create([
                 'trip_id'           => $trip->id,
@@ -64,22 +64,24 @@ class SubstitutionService
         });
     }
 
-    public function cancel(int $operatorId, int $id): bool
+    public function cancel(FleetScope $scope, int $id): bool
     {
-        return DB::transaction(function () use ($operatorId, $id) {
-            $this->day->lock($operatorId);
-            $swap = $this->substitutions->find($operatorId, $id);
+        return DB::transaction(function () use ($scope, $id) {
+            $scope->lock();
+            $swap = $this->substitutions->find($scope, $id);
             if (! $swap) {
                 return false;
             }
 
             // The usual bus runs again: refuse when the trip is over or that bus is needed elsewhere.
-            $row = $this->day->tripsOn($operatorId, $swap->date)->first(fn ($r) => $r['trip']->id === $swap->trip_id);
+            $row = $this->day->tripsOn($scope, $swap->date)->first(fn ($r) => $r['trip']->id === $swap->trip_id);
             if ($row) {
                 if ($this->day->isOver($row, $swap->date)) {
                     $this->fail('date', 'This trip is already over.');
                 }
-                $this->day->refuseIfBusy($operatorId, $swap->trip->bus, $swap->trip, $swap->date, 'date');
+                if ($swap->trip->bus) {
+                    $this->day->refuseIfBusy($swap->trip->bus, $swap->trip, $swap->date, 'date');
+                }
             }
 
             return (bool) $swap->delete();
