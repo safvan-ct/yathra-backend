@@ -1,8 +1,11 @@
 <?php
 namespace App\Services;
 
+use App\Models\City;
 use App\Repositories\Interfaces\CityRepositoryInterface;
 use App\Services\Concerns\ChecksImportRows;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 
 class CityService
 {
@@ -19,6 +22,8 @@ class CityService
 
     public function create(array $data)
     {
+        $this->assertNameFree($data);
+
         return $this->cityRepository->create($data);
     }
 
@@ -29,6 +34,10 @@ class CityService
 
     public function update(int $id, array $data)
     {
+        if ($city = City::find($id)) {
+            $this->assertNameFree($data, $city);
+        }
+
         return $this->cityRepository->update($id, $data);
     }
 
@@ -44,7 +53,7 @@ class CityService
             'local_name'  => 'nullable|string|max:255|not_regex:/[<>]/',
             'code'        => 'nullable|string|max:5|unique:cities,code',
             'district_id' => 'required|integer|exists:districts,id',
-        ], 'cities', 'district_id');
+        ], 'cities', ['district_id']);
     }
 
     public function bulkStore(array $data)
@@ -58,5 +67,18 @@ class CityService
         return $this->cityRepository->update($id, [
             $column => ! $city->$column,
         ]);
+    }
+
+    /** A city name is used once per district. */
+    protected function assertNameFree(array $data, ?City $city = null): void
+    {
+        $key = array_merge($city?->only(['district_id', 'name']) ?? [], Arr::only($data, ['district_id', 'name']));
+        if ($city && ! $city->fill($key)->isDirty()) {
+            return; // name and place stay as they are
+        }
+
+        if (City::where($key)->when($city, fn ($q) => $q->whereKeyNot($city->id))->exists()) {
+            throw ValidationException::withMessages(['name' => ['A city with this name is already in this district.']]);
+        }
     }
 }

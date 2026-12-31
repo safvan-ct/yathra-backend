@@ -116,3 +116,20 @@ test('a CSV UTF-8 file from Excel is read', function () {
 
     expect($invalid)->toBeEmpty()->and($valid[0])->toMatchArray(['name' => 'Bus Stand', 'local_name' => 'ബസ് സ്റ്റാൻഡ്']);
 });
+
+test('a stop inside another station does not block the same name in the city', function () {
+    $hub = Station::create(['name' => 'Bus Stand', 'city_id' => $this->city->id]);
+    Station::forceCreate(['name' => 'East Gate', 'city_id' => $this->city->id, 'parent_id' => $hub->id]);
+
+    [$valid, $invalid] = previewRows($this, 'stations', "name,local_name,city_id\nEast Gate,,{$this->city->id}\nBus Stand,,{$this->city->id}");
+
+    expect($valid)->toHaveCount(1)->and($valid[0]['name'])->toBe('East Gate')
+        ->and($invalid)->toHaveCount(1)->and($invalid[0]['errors'])->toBe(['This name is already saved.']);
+});
+
+test('the same city name is fine in another district', function () {
+    $other = District::create(['name' => 'Thrissur', 'code' => 'TSR', 'state_id' => $this->state->id]);
+
+    expect(previewRows($this, 'cities', "name,local_name,code,district_id\nMannarkkad,,,{$other->id}")[0])->toHaveCount(1)
+        ->and(previewRows($this, 'cities', "name,local_name,code,district_id\nMannarkkad,,,{$this->district->id}")[0])->toBeEmpty();
+});

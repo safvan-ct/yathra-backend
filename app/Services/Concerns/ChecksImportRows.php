@@ -34,17 +34,17 @@ trait ChecksImportRows
     }
 
     /**
-     * Only the columns named in $rules are kept. A name can be used once per $parent (city, district or state),
-     * in $table and in the file.
+     * Only the columns named in $rules are kept. A name can be used once per $scope (the parent ids),
+     * in $table and in the file. A scope column the CSV does not have counts as empty.
      *
      * @return array{valid: array, invalid: array}
      */
-    protected function checkRows(array $rows, array $rules, string $table, ?string $parent = null): array
+    protected function checkRows(array $rows, array $rules, string $table, array $scope = []): array
     {
         $results = ['valid' => [], 'invalid' => []];
         $codes   = [];
-        $nameKey = fn (array $data) => ($parent ? (int) $data[$parent] : '') . '|' . mb_strtolower($data['name']);
-        $saved   = DB::table($table)->whereNull('deleted_at')->get(array_filter(['name', $parent]))
+        $nameKey = fn (array $data) => implode('|', [...array_map(fn ($id) => (int) ($data[$id] ?? 0), $scope), mb_strtolower($data['name'])]);
+        $saved   = DB::table($table)->whereNull('deleted_at')->get(['name', ...$scope])
             ->mapWithKeys(fn ($row) => [$nameKey((array) $row) => true])->all();
         $inFile = [];
 
