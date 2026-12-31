@@ -1,6 +1,7 @@
 <?php
 namespace Database\Seeders;
 
+use App\Models\Station;
 use App\Services\TransitRouteService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\App;
@@ -11,13 +12,16 @@ class TransitRouteSeeder extends Seeder
     {
         $routeService = App::make(TransitRouteService::class);
 
-        $mkd         = 376;
-        $tvk         = 1399;
-        $kpm         = 379;
-        $amb         = 1401;
-        $pmna        = 264;
-        $koomanchira = 1402;
-        $alr         = 378;
+        // By name: ids change whenever the list in CitySeeder does.
+        $id = fn (string $name) => Station::where('name', $name)->sole()->id;
+
+        $mkd         = $id('Mannarkkad');
+        $tvk         = $id('Thiruvizhamkunnu');
+        $kpm         = $id('Kottoppadam');
+        $amb         = $id('Ambalappara');
+        $pmna        = $id('Perinthalmanna');
+        $koomanchira = $id('Koomanchira');
+        $alr         = $id('Alanallur');
 
         $routes = [
             [

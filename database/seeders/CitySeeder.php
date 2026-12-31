@@ -354,7 +354,7 @@ class CitySeeder extends Seeder
             64  => [
                 "name"     => "Manalur",
                 "district" => "TCR",
-                "lsgs"     => ["Arimpur", "Manalur", "Elavally", "Pavaratty", "Choondal", "Vadanappally", "Pavaratty", "Mullassery", "Venkitangu", "Kandanassery"],
+                "lsgs"     => ["Arimpur", "Manalur", "Elavally", "Pavaratty", "Choondal", "Vadanappally", "Mullassery", "Venkitangu", "Kandanassery"],
             ],
             65  => [
                 "name"     => "Wadakkanchery",
