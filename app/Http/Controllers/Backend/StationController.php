@@ -86,8 +86,8 @@ class StationController extends Controller
             'name'       => 'required|string|not_regex:/[<>]/',
             'local_name' => 'nullable|string|not_regex:/[<>]/',
             'city_id'    => 'required|exists:cities,id',
-            'latitude'   => 'nullable|numeric',
-            'longitude'  => 'nullable|numeric',
+            'lat'        => 'nullable|numeric|between:-90,90',
+            'long'       => 'nullable|numeric|between:-180,180',
         ]);
 
         $this->stationService->create($validated);
@@ -101,8 +101,8 @@ class StationController extends Controller
             'name'       => 'required|string|not_regex:/[<>]/',
             'local_name' => 'nullable|string|not_regex:/[<>]/',
             'city_id'    => 'required|exists:cities,id',
-            'latitude'   => 'nullable|numeric',
-            'longitude'  => 'nullable|numeric',
+            'lat'        => 'nullable|numeric|between:-90,90',
+            'long'       => 'nullable|numeric|between:-180,180',
         ]);
 
         $this->stationService->update($id, $validated);

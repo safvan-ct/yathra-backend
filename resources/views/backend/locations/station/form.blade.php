@@ -28,15 +28,15 @@
     </div>
 
     <div class="col-12 mb-3">
-        <label for="latitude" class="form-label fw-bold small text-uppercase">Latitude</label>
-        <input type="number" step="any" class="form-control" name="latitude" id="latitude"
-            value="{{ $station ? $station->latitude : '' }}" placeholder="e.g. 10.1076">
+        <label for="lat" class="form-label fw-bold small text-uppercase">Latitude</label>
+        <input type="number" step="any" class="form-control" name="lat" id="lat"
+            value="{{ $station ? $station->lat : '' }}" placeholder="e.g. 10.1076">
     </div>
 
     <div class="col-12 mb-3">
-        <label for="longitude" class="form-label fw-bold small text-uppercase">Longitude</label>
-        <input type="number" step="any" class="form-control" name="longitude" id="longitude"
-            value="{{ $station ? $station->longitude : '' }}" placeholder="e.g. 76.3511">
+        <label for="long" class="form-label fw-bold small text-uppercase">Longitude</label>
+        <input type="number" step="any" class="form-control" name="long" id="long"
+            value="{{ $station ? $station->long : '' }}" placeholder="e.g. 76.3511">
     </div>
 </div>
 

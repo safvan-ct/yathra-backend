@@ -99,8 +99,8 @@
                 {
                     data: 'id',
                     render: (data, type, row) => {
-                        if (row.latitude && row.longitude) {
-                            return `<small class="text-muted">${row.latitude}, ${row.longitude}</small>`;
+                        if (row.lat && row.long) {
+                            return `<small class="text-muted">${row.lat}, ${row.long}</small>`;
                         }
                         return '<small class="text-muted">No coords</small>';
                     }

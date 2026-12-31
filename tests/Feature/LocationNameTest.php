@@ -56,3 +56,20 @@ test('a city name is used once per district', function () {
     $this->putJson("/backend/cities/{$this->city2->id}", ['name' => 'Mannarkkad', 'code' => 'AGL', 'district_id' => $this->district->id])->assertJsonValidationErrors('name');
     $this->putJson("/backend/cities/{$this->city->id}", ['name' => 'Mannarkkad', 'code' => 'NEW', 'district_id' => $this->district->id])->assertOk();
 });
+
+test('the station form saves, shows and changes the coordinates', function () {
+    $this->postJson('/backend/stations', ['name' => 'Bus Stand', 'city_id' => $this->city->id, 'lat' => '10.9916', 'long' => '76.4616'])->assertOk();
+    $station = Station::firstOrFail();
+    expect([(float) $station->lat, (float) $station->long])->toBe([10.9916, 76.4616]);
+
+    $this->get("/backend/stations/form/{$station->id}")->assertOk()->assertSee('name="lat"', false)->assertSee('name="long"', false)->assertSee('10.9916')->assertSee('76.4616');
+    $row = $this->getJson('/backend/stations/datatable?draw=1&start=0&length=10')->assertOk()->json('data.0');
+    expect([(float) $row['lat'], (float) $row['long']])->toBe([10.9916, 76.4616]);
+
+    $edit = fn (?string $lat, ?string $long) => $this->putJson("/backend/stations/{$station->id}", ['name' => 'Bus Stand', 'city_id' => $this->city->id, 'lat' => $lat, 'long' => $long]);
+    $edit('910', '76.5')->assertJsonValidationErrors('lat');
+    $edit('11.5', '76.5')->assertOk();
+    expect((float) $station->fresh()->lat)->toBe(11.5);
+    $edit(null, null)->assertOk(); // emptied fields clear them
+    expect($station->fresh()->lat)->toBeNull();
+});
