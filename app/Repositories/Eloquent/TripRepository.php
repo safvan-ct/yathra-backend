@@ -226,6 +226,7 @@ class TripRepository implements TripRepositoryInterface
             ->leftJoin('operators as dop', 'dop.id', '=', 'dep.operator_id')
             ->join('routes as r', 'r.id', '=', 'ts.route_id')
             ->join('route_nodes as rn', 'rn.route_id', '=', 'ts.route_id')
+            ->join('stations as st', 'st.id', '=', 'rn.station_id')
             ->join('stations as o', 'o.id', '=', 'r.origin_id')
             ->join('stations as d', 'd.id', '=', 'r.destination_id')
             ->where(fn($q) => $q->where('rn.station_id', $stationId)
@@ -245,6 +246,8 @@ class TripRepository implements TripRepositoryInterface
                 'ts.service_type',
                 'dop.name as depot_operator',
                 DB::raw("JSON_EXTRACT(ts.days_of_week, '$[$dayIndex]') as is_running_today"),
+                'rn.station_id as stop_id', // the station itself or one of its child stops
+                'st.name as stop_name',
                 'o.name as origin_name',
                 'd.name as destination_name',
                 'r.distance as total_distance_km',
