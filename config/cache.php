@@ -125,6 +125,11 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // Dates only: the dashboard and System Health keep them in their cached reports.
+    'serializable_classes' => [
+        Carbon\Carbon::class,
+        Carbon\CarbonImmutable::class,
+        Illuminate\Support\Carbon::class,
+    ],
 
 ];

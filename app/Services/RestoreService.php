@@ -90,11 +90,14 @@ class RestoreService
             $name = $bus ? trim($bus->bus_name . ' ' . $bus->bus_number) : 'its bus';
             throw ValidationException::withMessages(['id' => ["Restore {$name} first. The trip's bus is removed."]]);
         }
-        if ($reason = $this->clash($trip)) {
-            throw ValidationException::withMessages(['id' => ["Can't restore: {$reason}. Change or remove that trip first."]]);
-        }
 
         return DB::transaction(function () use ($trip) {
+            if ($trip->bus_id) {
+                Bus::whereKey($trip->bus_id)->lockForUpdate()->first(); // same lock as TripService
+            }
+            if ($reason = $this->clash($trip)) {
+                throw ValidationException::withMessages(['id' => ["Can't restore: {$reason}. Change or remove that trip first."]]);
+            }
             $trip->schedule_id ? $this->schedules->restoreTrip($trip) : $trip->restore();
             $this->log->log('restored', Trip::class, $trip->id, []);
 

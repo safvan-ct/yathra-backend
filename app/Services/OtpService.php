@@ -68,18 +68,6 @@ class OtpService
         OtpVerification::where('phone', $phone)->where('type', $type)->delete();
     }
 
-    /**
-     * Get unverified OTP.
-     */
-    public function getUnverifiedOtp(string $phone, string $type = 'pin_reset'): ?OtpVerification
-    {
-        return OtpVerification::where('phone', $phone)
-            ->where('type', $type)
-            ->where('is_verified', false)
-            ->where('expires_at', '>', now())
-            ->first();
-    }
-
     protected function current(string $phone, string $type, bool $verified): ?OtpVerification
     {
         return OtpVerification::where('phone', $phone)

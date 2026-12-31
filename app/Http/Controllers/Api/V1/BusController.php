@@ -17,7 +17,7 @@ class BusController
 
     public function index(Request $request): JsonResponse
     {
-        $buses = $this->busService->list($request->only(['operator_id', 'search', 'is_active']), $request->perPage());
+        $buses = $this->busService->list(['is_active' => true] + $request->only(['operator_id', 'search']), $request->perPage());
         return ApiResponse::paginated(BusResource::collection($buses), 'Buses retrieved', 200);
     }
 

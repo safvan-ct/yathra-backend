@@ -5,12 +5,14 @@ use App\Models\City;
 use App\Models\District;
 use App\Models\Operator;
 use App\Models\Role;
+use App\Models\RouteNode;
 use App\Models\Staff;
 use App\Models\State;
 use App\Models\Station;
 use App\Models\TransitRoute;
 use App\Models\Trip;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
@@ -162,4 +164,92 @@ test('the bus list shows how many trips each bus has', function () {
         ->and($rows[$idle->id]['trips_count'])->toBe(0);
 
     $this->actingAs($fx['staff'], 'staff')->get('/backend/buses')->assertOk()->assertSee('Buses &amp; Trips', false)->assertDontSee('&amp;amp;', false);
+});
+
+/** The passenger searches use MySQL time functions; this teaches them to the SQLite test database. */
+function mysqlTimeFunctions(): void
+{
+    $sec  = function (?string $t) { [$h, $m, $s] = explode(':', $t); return $h * 3600 + $m * 60 + $s; };
+    $time = fn ($s) => sprintf('%02d:%02d:%02d', intdiv((int) round($s), 3600), intdiv((int) round($s) % 3600, 60), (int) round($s) % 60);
+    foreach ([
+        'TIME_TO_SEC' => $sec,
+        'SEC_TO_TIME' => $time,
+        'TIMEDIFF'    => fn ($a, $b) => $time($sec($a) - $sec($b)),
+        'ADDTIME'     => fn ($a, $b) => $time($sec($a) + $sec($b)),
+        'DATE_FORMAT' => fn ($t, $format) => gmdate('h:i A', (int) $sec($t)),
+        'IF'          => fn ($when, $a, $b) => $when ? $a : $b,
+        'CONCAT'      => fn (...$parts) => implode('', $parts),
+        'MOD'         => fn ($a, $b) => fmod($a, $b),
+        'FLOOR'       => fn ($n) => (int) floor($n),
+    ] as $name => $fn) {
+        DB::connection()->getPdo()->sqliteCreateFunction($name, $fn);
+    }
+}
+
+/** A→B, 22.5 km, with a stop a third of the way (not whole km: SQLite would round the division). Returns [A, the stop, B] ids. */
+function tripStops(array $fx): array
+{
+    $mid = Station::forceCreate(['city_id' => Station::first()->city_id, 'name' => 'Nattukal', 'is_active' => true]);
+    $fx['there']->update(['distance' => 22.5]);
+    $ids = [$fx['there']->origin_id, $mid->id, $fx['there']->destination_id];
+    foreach ([0, 7.5, 22.5] as $i => $km) {
+        RouteNode::forceCreate(['route_id' => $fx['there']->id, 'station_id' => $ids[$i], 'stop_sequence' => $i + 1, 'distance_from_origin' => $km]);
+    }
+
+    return $ids;
+}
+
+test('the passenger search and the stop timings give the right times and order', function () {
+    mysqlTimeFunctions();
+    $fx = tripFixture();
+    [$a, $mid, $b] = tripStops($fx);
+    $early = Trip::create(tripPayload($fx, ['departure_time' => '05:00:00', 'arrival_time' => '06:15:00']));
+    $next  = Trip::create(tripPayload($fx, ['departure_time' => '06:30:00', 'arrival_time' => '07:45:00']));
+    Trip::create(tripPayload($fx, ['departure_time' => '09:00:00', 'arrival_time' => '10:15:00', 'status' => 'Cancelled']));
+    $this->travelTo('2026-12-28 06:20:00');
+
+    $search = fn ($from, $to) => collect($this->getJson("/api/v1/trips/buses?from={$from}&to={$to}")->assertOk()->json('data'));
+    $rows   = $search($mid, $b); // coming trips first, then the ones that left
+    expect($rows->pluck('trip_id')->all())->toBe([$next->id, $early->id])
+        ->and($rows[0]['departure_time'])->toBe('06:55 AM')->and($rows[0]['arrival_time'])->toBe('07:45 AM')
+        ->and($rows[0]['time_taken'])->toBe('0h 50m')->and((float) $rows[0]['trip_distance_km'])->toBe(15.0)
+        ->and($search($b, $mid))->toBeEmpty(); // not in the other direction
+
+    $stop = collect($this->getJson("/api/v1/stations/{$mid}/trips")->assertOk()->json('data.trips'));
+    expect($stop->pluck('time_at_stop')->all())->toBe(['05:25 AM', '06:55 AM']);
+});
+
+test('passengers do not see trips, buses or stops that are switched off or removed', function () {
+    mysqlTimeFunctions();
+    $fx = tripFixture();
+    [$a, , $b] = tripStops($fx);
+    $trip  = Trip::create(tripPayload($fx, ['departure_time' => '06:30:00', 'arrival_time' => '07:45:00']));
+    $shown = function () use ($fx, $trip, $a, $b) {
+        $places = [
+            $this->getJson('/api/v1/trips?bus_id=' . $fx['bus']->id)->assertOk()->json('pagination.total'),
+            count($this->getJson("/api/v1/trips/buses?from={$a}&to={$b}")->assertOk()->json('data')),
+            count($this->getJson("/api/v1/stations/{$a}/trips")->assertOk()->json('data.trips')),
+            $this->getJson("/api/v1/trips/{$trip->id}")->status() === 200 ? 1 : 0,
+        ];
+
+        return count(array_unique($places)) === 1 ? $places[0] : $places; // every place must agree
+    };
+    expect($shown())->toBe(1);
+
+    $parts = ['trip' => Trip::first(), 'route' => $fx['there'], 'bus' => $fx['bus'], 'operator' => $fx['bus']->operator];
+    foreach ($parts as $name => $part) {
+        $part->forceFill(['is_active' => false])->save();
+        expect($shown())->toBe(0, "{$name} switched off");
+        $part->forceFill(['is_active' => true])->save();
+        $part->delete();
+        expect($shown())->toBe(0, "{$name} removed");
+        $part->restore();
+        expect($shown())->toBe(1, "{$name} back on");
+    }
+
+    $total = fn (string $path) => $this->getJson("/api/v1/{$path}")->assertOk()->json('pagination.total');
+    expect([$total('buses'), $total('stations')])->toBe([1, 3]);
+    $fx['bus']->update(['is_active' => false]);
+    Station::where('name', 'Perinthalmanna')->update(['is_active' => false]);
+    expect([$total('buses?is_active=0'), $total('stations')])->toBe([0, 2]);
 });

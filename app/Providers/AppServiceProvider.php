@@ -181,6 +181,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-read', fn (Request $request) => Limit::perMinute($limit('read'))->by($by($request)));
         RateLimiter::for('api-write', fn (Request $request) => Limit::perMinute($limit('write'))->by($by($request)));
         RateLimiter::for('api-suggestions', fn (Request $request) => Limit::perHour($limit('suggestions'))->by($by($request)));
+        // Many phones share one address on mobile networks: strict per phone number, wider per address.
+        RateLimiter::for('app-login', fn (Request $request) => [
+            Limit::perMinute($limit('login'))->by($request->path() . '|' . json_encode($request->input('phone')) . '|' . $request->ip()),
+            Limit::perMinute($limit('login_ip'))->by($request->path() . '|' . $request->ip()),
+        ]);
         RateLimiter::for('api-register', fn (Request $request) => Limit::perMinute($limit('register'))->by('ip:' . $request->ip()));
         RateLimiter::for('panel-login', fn (Request $request) => Limit::perMinute($limit('panel_login'))
             ->by(strtolower((string) $request->input('email')) . '|' . $request->ip()));

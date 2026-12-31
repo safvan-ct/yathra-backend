@@ -31,9 +31,9 @@ Route::prefix('backend')->name('backend.')->group(function () {
     Route::post('login', [LoginController::class, 'store'])->middleware('throttle:panel-login');
 });
 
-Route::get('/backend/dashboard', [DashboardController::class, 'index'])->middleware(['auth:staff'])->name('backend.dashboard');
+Route::get('/backend/dashboard', [DashboardController::class, 'index'])->middleware(['auth:staff', 'auth.session'])->name('backend.dashboard');
 
-Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(function () {
+Route::prefix('backend')->name('backend.')->middleware(['auth:staff', 'auth.session'])->group(function () {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -267,6 +267,6 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
 });
 
 // System Health (API performance, security events, database, usage) - admin and developer roles
-Route::prefix('backend/monitoring')->name('backend.monitoring.')->middleware(['auth:staff', 'role:admin,developer'])->group(function () {
+Route::prefix('backend/monitoring')->name('backend.monitoring.')->middleware(['auth:staff', 'auth.session', 'role:admin,developer'])->group(function () {
     Route::get('/', [MonitoringController::class, 'index'])->name('index');
 });

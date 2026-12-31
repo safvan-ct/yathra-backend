@@ -6,6 +6,7 @@ use App\Http\Requests\UpdateTripRequest;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\StationResource;
 use App\Models\Station;
+use App\Models\Trip;
 use App\Http\Resources\TripResource;
 use App\Services\TripDayService;
 use App\Services\TripService;
@@ -21,7 +22,7 @@ class TripController
 
     public function index(Request $request): JsonResponse
     {
-        $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']) + ['current' => true], $request->perPage());
+        $trips = $this->tripService->list($request->only(['route_id', 'bus_id', 'operator_id', 'status']) + ['for_passengers' => true], $request->perPage());
         $this->tripDay->apply($trips);
 
         return ApiResponse::paginated(TripResource::collection($trips), 'Trips retrieved', 200);
@@ -35,7 +36,7 @@ class TripController
 
     public function show(int $id): JsonResponse
     {
-        $trip = $this->tripService->get($id);
+        $trip = Trip::forPassengers()->whereKey($id)->exists() ? $this->tripService->get($id) : null;
         if (! $trip) {
             return ApiResponse::error('Trip not found', null, 404);
         }

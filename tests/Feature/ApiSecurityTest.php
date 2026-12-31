@@ -152,6 +152,18 @@ test('public endpoints are rate limited with a friendly 429', function () {
     expect(SecurityEvent::where('type', 'rate_limited')->count())->toBe(1);
 });
 
+test('sign-in is limited per phone, so people sharing one address do not block each other', function (string $app) {
+    $try = fn (string $phone) => $this->postJson("/api/v1/{$app}/login", ['phone' => $phone, 'pin' => '0000'])->status();
+
+    foreach (range(1, 10) as $i) {
+        expect($try('9876500000'))->toBe(401);
+    }
+    expect($try('9876500000'))->toBe(429)->and($try('9876500001'))->toBe(401);
+
+    config(['security.rate_limits.login_ip' => 12]); // one address trying many phones still stops
+    expect($try('9876500002'))->toBe(401)->and($try('9876500003'))->toBe(429);
+})->with(['user', 'fleet']);
+
 test('app key is enforced only when switched on', function () {
     $this->getJson('/api/v1/buses')->assertOk();
 

@@ -250,3 +250,19 @@ test('the sidebar only shows pages the staff member can open', function () {
     $admin = $this->actingAs(panelStaff('admin', 'admin@yathra.test'), 'staff')->get('/backend/dashboard')->getContent();
     expect($admin)->toContain(route('backend.staffs.index'))->and($admin)->toContain(route('backend.activity-logs.index'));
 });
+
+test('dashboard and system health open again from the cache', function () {
+    config(['cache.default' => 'database']); // the array cache keeps objects as they are, the real one does not
+    $admin = panelStaff('admin', 'admin@yathra.test');
+    $user  = User::create(['phone' => '9876543210', 'pin' => Hash::make('1234'), 'is_active' => true]);
+    Suggestion::forceCreate([
+        'user_id' => $user->id, 'suggestable_type' => 'App\\Models\\Station', 'proposed_for' => 'Stop',
+        'proposed_data' => ['name' => 'Test stop'], 'status' => 'Pending', 'type' => 'new_entry',
+    ]);
+    App\Models\SecurityEvent::forceCreate(['type' => 'failed_login', 'ip_address' => '10.0.0.1', 'created_at' => now()]);
+
+    foreach (['/backend/dashboard', route('backend.monitoring.index')] as $page) {
+        $this->actingAs($admin, 'staff')->get($page)->assertOk();
+        $this->actingAs($admin, 'staff')->get($page)->assertOk(); // from the cache
+    }
+});

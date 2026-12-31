@@ -6,6 +6,7 @@ use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
@@ -149,4 +150,45 @@ test('staff can be created and updated in the admin panel', function () {
     $this->actingAs($admin, 'staff')->putJson("/backend/staffs/{$staff->id}", [
         'name' => 'B2', 'email' => 'b@example.com', 'roles' => [$role->id],
     ])->assertOk();
+});
+
+test('changing a staff password signs out the other browsers and API logins', function () {
+    $staff = Staff::create(['name' => 'A', 'email' => 'a@example.com', 'password' => Hash::make('password123'), 'is_active' => true]);
+    $admin = Staff::create(['name' => 'B', 'email' => 'b@example.com', 'password' => Hash::make('password123'), 'is_active' => true]);
+    $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+    $hash    = 'password_hash_staff';
+    $old     = $staff->password;
+    $elsewhere = function () use ($staff, $hash, $old) { // another browser, signed in before the change
+        app('auth')->forgetGuards();
+
+        return $this->flushSession()->withSession([Auth::guard('staff')->getName() => $staff->id, $hash => Auth::guard('staff')->hashPasswordForCookie($old)])->get('/backend/profile');
+    };
+    $elsewhere()->assertOk();
+
+    // own password: this browser stays signed in, the other one and the API login do not
+    $staff->createToken('staff_api', ['staff']);
+    $this->put(route('backend.password.update'), ['current_password' => 'password123', 'password' => 'newpassword1', 'password_confirmation' => 'newpassword1'])->assertSessionHasNoErrors();
+    app('auth')->forgetGuards();
+    $this->get('/backend/profile')->assertOk();
+    expect($staff->tokens()->count())->toBe(0);
+    $elsewhere()->assertRedirect('/login');
+
+    // an admin sets a new one; saving without a password keeps the API login
+    $form = ['name' => 'A', 'email' => 'a@example.com', 'roles' => [Role::first()->id]];
+    $staff->createToken('staff_api', ['staff']);
+    app('auth')->forgetGuards();
+    $this->flushSession()->actingAs($admin, 'staff')->put(route('backend.staffs.update', $staff->id), $form);
+    expect($staff->tokens()->count())->toBe(1);
+    $this->put(route('backend.staffs.update', $staff->id), $form + ['password' => 'another-pass1']);
+    expect($staff->tokens()->count())->toBe(0);
+});
+
+test('wrong tries are counted in the database, not from a value read earlier', function () {
+    $staff = Staff::create(['name' => 'A', 'email' => 'a@example.com', 'password' => Hash::make('password123'), 'is_active' => true]);
+    foreach ([[app(App\Services\UserAuthService::class), $this->user], [app(App\Services\StaffAuthService::class), $staff]] as [$service, $account]) {
+        [$one, $two] = [$account->fresh(), $account->fresh()]; // two tries at the same moment
+        $service->incrementLoginAttempts($one);
+        $service->incrementLoginAttempts($two);
+        expect($account->fresh()->login_attempts)->toBe(2)->and($account->fresh()->last_login_attempt)->not->toBeNull();
+    }
 });

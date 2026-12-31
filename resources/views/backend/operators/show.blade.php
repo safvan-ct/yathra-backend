@@ -460,7 +460,7 @@
             });
             $('#opToggle').on('click', async function() {
                 const on = $(this).data('active') == 1;
-                if (on && !await YDialog.confirm({ title: 'Switch off ' + OP_NAME + '?', message: 'Its buses can no longer be changed and new buses cannot be added until it is switched on.', confirmText: 'Switch off', tone: 'warn', icon: 'player-pause' })) return;
+                if (on && !await YDialog.confirm({ title: 'Switch off ' + OP_NAME + '?', message: 'Its trips are hidden from passengers, and its buses cannot be changed or added until it is switched on.', confirmText: 'Switch off', tone: 'warn', icon: 'player-pause' })) return;
                 send('PATCH', $(this).data('url')).done(() => location.reload()).fail(failed);
             });
 

@@ -119,6 +119,6 @@ class StaffAuthService
 
     public function incrementLoginAttempts(Staff $staff): void
     {
-        $this->staffRepository->update($staff->id, ['login_attempts' => $staff->login_attempts + 1, 'last_login_attempt' => now()]);
+        $staff->increment('login_attempts', 1, ['last_login_attempt' => now()]);
     }
 }

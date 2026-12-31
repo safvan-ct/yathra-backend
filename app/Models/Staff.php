@@ -18,6 +18,16 @@ class Staff extends Authenticatable
 
     protected $table = 'staffs';
 
+    /** A new password ends API logins; the auth.session middleware ends the other panel sessions. */
+    protected static function booted(): void
+    {
+        static::updated(function (Staff $staff) {
+            if ($staff->wasChanged('password')) {
+                $staff->tokens()->delete();
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

@@ -38,8 +38,8 @@ class TripRepository implements TripRepositoryInterface
             $query->whereIn('status', ['Active', 'Delayed']);
         }
 
-        if (! empty($filters['current'])) { // without seasons that are over
-            $query->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()));
+        if (! empty($filters['for_passengers'])) {
+            $query->forPassengers();
         }
 
         // Same rule as Trip::runsOn(), in SQL so the pages are right.
@@ -92,13 +92,15 @@ class TripRepository implements TripRepositoryInterface
         return $trip->delete();
     }
 
+    // The clash checks below use sharedLock() to see trips saved a moment ago, even late in a long transaction.
     public function existsDuplicate(int $busId, int $routeId, string $departureTime, int|array|null $excludeId = null): bool
     {
         $query = Trip::query()
             ->where('bus_id', $busId)
             ->where('route_id', $routeId)
             ->where('departure_time', $departureTime)
-            ->whereNull('deleted_at');
+            ->whereNull('deleted_at')
+            ->sharedLock();
 
         if ($excludeId) {
             $query->whereNotIn('id', (array) $excludeId);
@@ -117,7 +119,8 @@ class TripRepository implements TripRepositoryInterface
             ->where('bus_id', $busId)
             ->whereNull('deleted_at')
             ->whereIn('status', ['Active', 'Delayed'])
-            ->whereRaw('? < arrival_time AND ? > departure_time', [$departureTime, $arrivalTime]);
+            ->whereRaw('? < arrival_time AND ? > departure_time', [$departureTime, $arrivalTime])
+            ->sharedLock();
 
         if ($excludeId) {
             $query->whereNotIn('id', (array) $excludeId);
@@ -137,17 +140,7 @@ class TripRepository implements TripRepositoryInterface
             ->where('depot_id', $depotId)->where('route_id', $routeId)->where('departure_time', $departureTime)
             ->where('status', '!=', 'Cancelled')
             ->when($excludeId, fn ($q) => $q->whereNotIn('id', (array) $excludeId))
-            ->get()->contains(fn (Trip $trip) => $trip->sharesDayWith($plan));
-    }
-
-    /** Not removed, not a season that is over. A trip without a bus needs a depot in use. */
-    protected function visible($query, bool $activeBus = false): void
-    {
-        $query->whereNull('ts.deleted_at')
-            ->where(fn ($q) => $q->whereNull('ts.ends_on')->orWhere('ts.ends_on', '>=', today()->toDateString()))
-            ->where(fn ($q) => $q
-                ->where(fn ($b) => $b->whereNotNull('b.id')->whereNull('b.deleted_at')->when($activeBus, fn ($a) => $a->where('b.is_active', true)))
-                ->orWhere(fn ($d) => $d->whereNull('ts.bus_id')->where('ts.is_active', true)->where('dep.is_active', true)->whereNull('dep.deleted_at')));
+            ->sharedLock()->get()->contains(fn (Trip $trip) => $trip->sharesDayWith($plan));
     }
 
     /**
@@ -175,7 +168,7 @@ class TripRepository implements TripRepositoryInterface
 
             ->whereColumn('rn_from.stop_sequence', '<', 'rn_to.stop_sequence')
             ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
-            ->where(fn ($q) => $this->visible($q))
+            ->whereIn('ts.id', Trip::forPassengers()->select('id'))
 
             ->select([
                 'ts.id as trip_id',
@@ -232,7 +225,7 @@ class TripRepository implements TripRepositoryInterface
             ->where(fn($q) => $q->where('rn.station_id', $stationId)
                 ->orWhereIn('rn.station_id', fn($sub) => $sub->select('id')->from('stations')->where('parent_id', $stationId)))
             ->whereIn('ts.status', ['Active', 'Delayed']) // Cancelled = stopped
-            ->where(fn ($q) => $this->visible($q, true))
+            ->whereIn('ts.id', Trip::forPassengers()->select('id'))
             ->select([
                 'ts.id as trip_id',
                 'b.id as bus_id',

@@ -140,6 +140,6 @@ class UserAuthService
      */
     public function incrementLoginAttempts(User $user): void
     {
-        $this->userRepository->update($user->id, ['login_attempts' => $user->login_attempts + 1, 'last_login_attempt' => now()]);
+        $user->increment('login_attempts', 1, ['last_login_attempt' => now()]);
     }
 }

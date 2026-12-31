@@ -1,7 +1,6 @@
 <?php
 namespace App\Services;
 
-use App\Models\Station;
 use App\Repositories\Interfaces\RouteNodeRepositoryInterface;
 use App\Repositories\Interfaces\TransitRouteRepositoryInterface;
 use Illuminate\Support\Facades\DB;
@@ -11,8 +10,7 @@ class TransitRouteService
 {
     public function __construct(
         protected TransitRouteRepositoryInterface $routeRepository,
-        protected RouteNodeRepositoryInterface $routeNodeRepository,
-        protected ActivityLogService $activityLogService
+        protected RouteNodeRepositoryInterface $routeNodeRepository
     ) {}
 
     public function list(array $filters = [], int $perPage = 15)
@@ -31,21 +29,16 @@ class TransitRouteService
             $pathSignature = $this->normalizeSignature($data['variant']);
             $this->assertUniqueVariant($data['origin_id'], $data['destination_id'], $pathSignature);
 
-            // $routeCode = $this->buildRouteCode($data['origin_id'], $data['destination_id'], $pathSignature);
-
             $route = $this->routeRepository->create([
                 'origin_id'      => $data['origin_id'],
                 'destination_id' => $data['destination_id'],
                 'path_signature' => $pathSignature,
-                'route_code'     => $routeCode ?? null,
                 'distance'       => $data['distance'] ?? 0,
                 'is_active'      => $data['is_active'] ?? true,
             ]);
 
             $this->syncNodes($route->id, $data['origin_id'], $data['destination_id'], $data['nodes']);
             $updatedRoute = $this->routeRepository->find($route->id);
-
-            // $this->activityLogService->log('route_created', 'App\\Models\\TransitRoute', $route->id, $updatedRoute->toArray());
 
             return $updatedRoute;
         });
@@ -64,13 +57,11 @@ class TransitRouteService
             $pathSignature = $this->normalizeSignature($data['variant'] ?? $existingRoute->path_signature);
 
             $this->assertUniqueVariant($originId, $destinationId, $pathSignature, $id);
-            // $routeCode = $this->buildRouteCode($originId, $destinationId, $pathSignature);
 
             $payload = [
                 'origin_id'      => $originId,
                 'destination_id' => $destinationId,
                 'path_signature' => $pathSignature,
-                'route_code'     => $routeCode ?? null,
             ];
 
             if (array_key_exists('distance', $data)) {
@@ -88,7 +79,6 @@ class TransitRouteService
             }
 
             $updatedRoute = $this->routeRepository->find($id);
-            // $this->activityLogService->log('route_updated', 'App\\Models\\TransitRoute', $id, $updatedRoute?->toArray());
 
             return $updatedRoute;
         });
@@ -96,14 +86,7 @@ class TransitRouteService
 
     public function delete(int $id)
     {
-        return DB::transaction(function () use ($id) {
-            $deleted = $this->routeRepository->delete($id);
-            // if ($deleted) {
-            //     $this->activityLogService->log('route_deleted', 'App\\Models\\TransitRoute', $id, null);
-            // }
-
-            return $deleted;
-        });
+        return $this->routeRepository->delete($id);
     }
 
     public function toggleStatus(int $id, string $column = 'is_active')
@@ -194,18 +177,6 @@ class TransitRouteService
         if ($existing) {
             throw ValidationException::withMessages(['variant' => ['Route variant already exists for this origin and destination.']]);
         }
-    }
-
-    protected function buildRouteCode(int $originId, int $destinationId, string $pathSignature): string
-    {
-        $origin      = Station::find($originId);
-        $destination = Station::find($destinationId);
-
-        if (! $origin || ! $destination) {
-            throw ValidationException::withMessages(['origin_id' => ['Origin and destination stations must exist.']]);
-        }
-
-        return strtoupper($origin->code . '_' . $destination->code . '_' . $pathSignature);
     }
 
     public function normalizeSignature(string $value): string

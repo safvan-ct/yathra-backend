@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | Rate limits (config/security.php, limiters in AppServiceProvider::configureRateLimiting):
-|   api-public 60/min per IP · api-read 120/min per user · api-write 30/min per user
+|   api-public 600/min per IP · app-login 10/min per phone, 30/min per IP · api-read 120/min per user · api-write 30/min per user
 |   api-suggestions 10/hour per user · api-register 5/min per IP
 | Staff API tokens carry the "staff" ability; user tokens carry "user".
 */
@@ -43,7 +43,7 @@ Route::prefix('v1')->group(function () {
     // User Authentication Routes (Mobile - Phone + PIN)
     Route::prefix('user')->group(function () {
         Route::post('/register', [UserAuthController::class, 'register'])->middleware('throttle:api-register');
-        Route::post('/login', [UserAuthController::class, 'login'])->middleware('throttle:10,1,user-login');
+        Route::post('/login', [UserAuthController::class, 'login'])->middleware('throttle:app-login');
 
         // Off until OTPs can be sent by SMS (config auth.pin_reset_otp_enabled)
         Route::middleware(['pin-reset-otp', 'throttle:5,1,pin-reset'])->group(function () {
@@ -70,7 +70,7 @@ Route::prefix('v1')->group(function () {
 
     // Bus owner app (yathra-fleat). "fleet" = owner linked to an active operator; data is scoped to that operator.
     Route::prefix('fleet')->group(function () {
-        Route::post('/login', [Fleet\AuthController::class, 'login'])->middleware('throttle:10,1,fleet-login');
+        Route::post('/login', [Fleet\AuthController::class, 'login'])->middleware('throttle:app-login');
 
         Route::middleware(['auth:sanctum', 'abilities:fleet', 'throttle:api-read'])->group(function () {
             Route::post('/logout', [Fleet\AuthController::class, 'logout']);

@@ -18,7 +18,9 @@ return [
 
     // Requests per window. Keyed by user id when signed in, otherwise by IP.
     'rate_limits' => [
-        'public'      => (int) env('RATE_LIMIT_PUBLIC', 60),       // per minute, per IP
+        'public'      => (int) env('RATE_LIMIT_PUBLIC', 600),      // per minute, per IP (mobile networks put many phones behind one IP)
+        'login'       => (int) env('RATE_LIMIT_LOGIN', 10),        // per minute, per phone number + IP
+        'login_ip'    => (int) env('RATE_LIMIT_LOGIN_IP', 30),     // per minute, per IP
         'read'        => (int) env('RATE_LIMIT_READ', 120),        // per minute, per user
         'write'       => (int) env('RATE_LIMIT_WRITE', 30),        // per minute, per user
         'suggestions' => (int) env('RATE_LIMIT_SUGGESTIONS', 10),  // per hour, per user

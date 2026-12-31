@@ -17,7 +17,7 @@ class StationController
 
     public function index(Request $request): JsonResponse
     {
-        $stations = $this->stationService->list($request->only(['search', 'city_id', 'type']), $request->perPage(), true);
+        $stations = $this->stationService->list(['active' => true] + $request->only(['search', 'city_id', 'type']), $request->perPage(), true);
         return ApiResponse::paginated(StationResource::collection($stations), 'Stations retrieved', 200);
     }
 

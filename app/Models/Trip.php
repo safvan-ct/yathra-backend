@@ -69,6 +69,22 @@ class Trip extends Model
         return $this->morphMany(Suggestion::class, 'suggestable');
     }
 
+    /**
+     * The one rule for "can passengers see it": the trip, its route, its bus and depot (when set) and their
+     * operator are switched on and not removed, and its season is not over. Cancelled trips are not left out.
+     */
+    public function scopeForPassengers($query): void
+    {
+        $on = fn ($q) => $q->where('is_active', true)->whereHas('operator', fn ($o) => $o->where('is_active', true));
+
+        $query->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))
+            ->whereHas('route', fn ($r) => $r->where('is_active', true))
+            ->where(fn ($q) => $q->whereNotNull('bus_id')->orWhereNotNull('depot_id'))
+            ->where(fn ($q) => $q->whereNull('bus_id')->orWhereHas('bus', $on))
+            ->where(fn ($q) => $q->whereNull('depot_id')->orWhereHas('depot', $on));
+    }
+
     /** The one rule for "does it run on this date": a special date decides, else the season and the weekday. */
     public function runsOn(CarbonInterface $date): bool
     {

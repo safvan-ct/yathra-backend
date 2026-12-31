@@ -106,9 +106,10 @@ class TripService
     public function create(array $data, array $siblings = [])
     {
         [$data, $special] = $this->withDates($this->normalize($data));
-        $this->validateTripInputs($data, $siblings, $special ?? []);
 
-        return DB::transaction(function () use ($data, $special) {
+        return DB::transaction(function () use ($data, $special, $siblings) {
+            $this->lockBus($data);
+            $this->validateTripInputs($data, $siblings, $special ?? []);
             $trip = $this->tripRepository->create($data);
             $this->saveDates($trip, $special ?? []);
 
@@ -129,15 +130,24 @@ class TripService
 
         [$data, $special] = $this->withDates($this->normalize($data));
         $merged = $this->normalize(array_merge($existing->toArray(), $data));
-        $this->validateTripInputs($merged, [$id, ...($siblings ?? [])], $special ?? $existing->specialDates->mapWithKeys(fn ($d) => [$d->date->toDateString() => $d->runs])->all());
 
-        return DB::transaction(function () use ($existing, $id, $data, $special) {
+        return DB::transaction(function () use ($existing, $id, $data, $special, $merged, $siblings) {
+            $this->lockBus($merged);
+            $this->validateTripInputs($merged, [$id, ...($siblings ?? [])], $special ?? $existing->specialDates->mapWithKeys(fn ($d) => [$d->date->toDateString() => $d->runs])->all());
             if ($special !== null) {
                 $this->saveDates($existing, $special);
             }
 
             return $this->tripRepository->update($id, $data);
         });
+    }
+
+    /** One save at a time per bus, so two trips saved together cannot both pass the clash checks. */
+    protected function lockBus(array $data): void
+    {
+        if (! empty($data['bus_id'])) {
+            Bus::whereKey($data['bus_id'])->lockForUpdate()->first();
+        }
     }
 
     /**
@@ -183,12 +193,8 @@ class TripService
         if (! $bySchedule && ($trip = $this->tripRepository->find($id))) {
             $this->refuseScheduled($trip);
         }
-        $deleted = $this->tripRepository->delete($id);
-        // if ($deleted) {
-        //     $this->activityLogService->log('trip_deleted', 'App\\Models\\Trip', $id, null);
-        // }
 
-        return $deleted;
+        return $this->tripRepository->delete($id);
     }
 
     protected function refuseScheduled(Trip $trip): void
