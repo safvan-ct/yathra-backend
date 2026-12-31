@@ -77,3 +77,42 @@ test('unreadable data is refused', function (mixed $data) {
     $this->post('/backend/stations/import-commit', ['data' => $data])
         ->assertRedirect('/backend/stations')->assertSessionHas('error');
 })->with(['not json' => ['{oops'], 'a number' => ['5'], 'an array' => [['x']], 'rows of text' => ['["a","b"]'], 'missing' => [null]]);
+
+test('importing the same file twice saves nothing the second time', function () {
+    $csv  = "name,local_name,city_id,latitude,longitude\nBus Stand,,{$this->city->id},,";
+    $data = ['data' => json_encode(previewRows($this, 'stations', $csv)[0])];
+    $this->post('/backend/stations/import-commit', $data)->assertSessionHas('success');
+
+    $this->post('/backend/stations/import-commit', $data)->assertSessionHas('error'); // the same preview sent again
+    [$valid, $invalid] = previewRows($this, 'stations', $csv);
+
+    expect($valid)->toBeEmpty()->and($invalid[0]['errors'])->toBe(['This name is already saved.'])->and(Station::count())->toBe(1);
+});
+
+test('a name is refused twice in one place, and allowed in another', function (string $type, Closure $csv, int $good) {
+    [$valid, $invalid] = previewRows($this, $type, $csv($this));
+
+    expect($valid)->toHaveCount($good)->and($invalid)->toHaveCount(1)
+        ->and($invalid[0]['errors'])->toBe(['This name is already used by another row in the file.']);
+})->with([
+    'states'    => ['states', fn () => "name,local_name,code\nGoa,,GA\ngoa,,GB", 1],
+    'districts' => ['districts', fn ($t) => "name,local_name,code,state_id\nKollam,,KLM,{$t->state->id}\nKollam ,,KL2,{$t->state->id}", 1],
+    'cities'    => ['cities', fn ($t) => "name,local_name,code,district_id\nAgali,,,{$t->district->id}\nAGALI,,,{$t->district->id}", 1],
+    'stations'  => ['stations', function ($t) {
+        $other = City::create(['name' => 'Agali', 'district_id' => $t->district->id]);
+
+        return "name,local_name,city_id\nBus Stand,,{$t->city->id}\nBus Stand,,{$other->id}\nbus stand,,{$t->city->id}";
+    }, 2],
+]);
+
+test('a removed station can be imported again', function () {
+    Station::create(['name' => 'Bus Stand', 'city_id' => $this->city->id])->delete();
+
+    expect(previewRows($this, 'stations', "name,local_name,city_id\nBus Stand,,{$this->city->id}")[0])->toHaveCount(1);
+});
+
+test('a CSV UTF-8 file from Excel is read', function () {
+    [$valid, $invalid] = previewRows($this, 'stations', "\xEF\xBB\xBFname,local_name,city_id\r\nBus Stand,ബസ് സ്റ്റാൻഡ്,{$this->city->id}\r\n");
+
+    expect($invalid)->toBeEmpty()->and($valid[0])->toMatchArray(['name' => 'Bus Stand', 'local_name' => 'ബസ് സ്റ്റാൻഡ്']);
+});

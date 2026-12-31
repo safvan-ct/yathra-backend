@@ -44,7 +44,7 @@ class CityService
             'local_name'  => 'nullable|string|max:255|not_regex:/[<>]/',
             'code'        => 'nullable|string|max:5|unique:cities,code',
             'district_id' => 'required|integer|exists:districts,id',
-        ]);
+        ], 'cities', 'district_id');
     }
 
     public function bulkStore(array $data)

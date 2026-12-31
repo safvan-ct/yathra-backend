@@ -46,7 +46,7 @@ class DistrictService
             'local_name' => 'nullable|string|max:255|not_regex:/[<>]/',
             'code'       => 'required|string|max:5|unique:districts,code',
             'state_id'   => 'required|integer|exists:states,id',
-        ]);
+        ], 'districts', 'state_id');
     }
 
     public function bulkStore(array $data)

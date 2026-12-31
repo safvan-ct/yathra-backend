@@ -119,17 +119,7 @@ class CityController extends Controller
     {
         $request->validate(['file' => 'required|mimes:csv,txt']);
 
-        $file    = $request->file('file');
-        $csvData = file_get_contents($file);
-        $rows    = array_map('str_getcsv', explode("\n", $csvData));
-        $header  = array_shift($rows);
-
-        $data = [];
-        foreach ($rows as $row) {
-            if (count($row) == count($header)) {
-                $data[] = array_combine($header, $row);
-            }
-        }
+        ['headers' => $header, 'rows' => $data] = $this->cityService->readCsv($request->file('file'));
 
         $results = $this->cityService->validateImport($data);
 

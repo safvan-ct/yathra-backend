@@ -92,7 +92,7 @@
 
                         @if (count($valid) > 0)
                             <form action="{{ route('backend.' . strtolower(Str::plural($type)) . '.import.commit') }}"
-                                method="POST">
+                                method="POST" onsubmit="this.querySelector('[type=submit]').disabled = true">
                                 @csrf
                                 <input type="hidden" name="data" value="{{ json_encode($valid) }}">
                                 <button type="submit" class="btn btn-primary px-4"><i

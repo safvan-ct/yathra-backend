@@ -46,7 +46,7 @@ class StateService
             'name'       => 'required|string|max:255|not_regex:/[<>]/|unique:states,name',
             'local_name' => 'nullable|string|max:255|not_regex:/[<>]/',
             'code'       => 'required|string|max:5|unique:states,code',
-        ]);
+        ], 'states');
 
         foreach ($results['valid'] as &$row) {
             $row['code'] = strtoupper($row['code']);

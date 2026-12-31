@@ -45,7 +45,7 @@ class StationService
             'city_id'    => 'required|integer|exists:cities,id',
             'latitude'   => 'nullable|numeric|between:-90,90',
             'longitude'  => 'nullable|numeric|between:-180,180',
-        ]);
+        ], 'stations', 'city_id');
     }
 
     public function bulkStore(array $data)
