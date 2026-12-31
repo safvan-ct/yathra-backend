@@ -54,6 +54,16 @@ test('per_page is capped', function () {
         ->assertJsonPath('pagination.per_page', 100);
 });
 
+test('one station can be read without logging in', function () {
+    $state = \App\Models\State::forceCreate(['name' => 'Kerala', 'code' => 'KL']);
+    $district = \App\Models\District::forceCreate(['state_id' => $state->id, 'name' => 'Palakkad', 'code' => 'PKD']);
+    $city = \App\Models\City::forceCreate(['district_id' => $district->id, 'name' => 'Mannarkkad', 'code' => 'MKD']);
+    $station = \App\Models\Station::forceCreate(['city_id' => $city->id, 'name' => 'Mannarkkad Stand', 'is_active' => true]);
+
+    $this->getJson("/api/v1/stations/{$station->id}")->assertOk()->assertJsonPath('data.name', 'Mannarkkad Stand');
+    $this->getJson('/api/v1/stations/999999')->assertNotFound();
+});
+
 test('trips/active is not swallowed by trips/{id}', function () {
     $this->getJson('/api/v1/trips/active')->assertUnauthorized(); // reaches the auth group, not show("active")
 });

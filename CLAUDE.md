@@ -48,7 +48,7 @@ routes/api.php  (prefix v1)
 - Resources nest relations with `new XResource($this->whenLoaded('rel'))`.
 
 ### Route layout in `api.php`
-1. Public: `stations.index`, `buses.index/show`, `trips`, `trips/{id}`, `trips/buses` (search), `routes/{route}/nodes`
+1. Public: `stations.index`, `stations.show` (the app needs stop names after a refresh), `buses.index/show`, `trips`, `trips/{id}`, `trips/buses` (search), `routes/{route}/nodes`
 2. `user/*`: phone + PIN auth. `staff/*`: email + password auth.
 3. `auth:sanctum`: read endpoints for locations, operators and routes, `trips/active|today|day/{dayIndex}`, suggestions (user's own), rewards, trust
 4. `fleet/*`: bus owner app (see "Bus owner app"), `fleet/depot/*`: KSRTC depots

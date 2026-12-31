@@ -50,7 +50,7 @@ class StationRepository implements StationRepositoryInterface
 
     public function find(int $id)
     {
-        return Station::with('city.district.state')->find($id);
+        return Station::with(['city.district.state', 'localBody'])->find($id);
     }
 
     public function create(array $data)

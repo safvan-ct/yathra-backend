@@ -28,7 +28,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     // GUEST (public, rate-limited per IP)
     Route::middleware('throttle:api-public')->group(function () {
-        Route::apiResource('stations', StationController::class)->only(['index']);
+        // show is public too: the app's results page needs stop names after a refresh or shared link
+        Route::apiResource('stations', StationController::class)->only(['index', 'show']);
         Route::get('trips/buses', [TripController::class, 'buses']);
         Route::get('stations/{id}/trips', [TripController::class, 'atStation'])->whereNumber('id');
 
@@ -150,7 +151,6 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('states', StateController::class)->only(['index', 'show']);
         Route::apiResource('districts', DistrictController::class)->only(['index', 'show']);
         Route::apiResource('cities', CityController::class)->only(['index', 'show']);
-        Route::apiResource('stations', StationController::class)->only(['show']);
 
         Route::apiResource('operators', OperatorController::class)->only(['index', 'show']);
         Route::apiResource('routes', TransitRouteController::class)->only(['index', 'show']);
