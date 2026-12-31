@@ -15,11 +15,8 @@
     <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}?v=2">
     <link rel="manifest" href="{{ asset('img/site.webmanifest') }}?v=2">
     <meta name="theme-color" content="#0d6efd">
-    <link rel="stylesheet" href="{{ asset('backend/fonts/phosphor/duotone/style.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/tabler-icons.min.css') }}" />
     <link rel="stylesheet" href="{{ asset('backend/fonts/feather.css') }}" />
-    <link rel="stylesheet" href="{{ asset('backend/fonts/fontawesome.css') }}" />
-    <link rel="stylesheet" href="{{ asset('backend/fonts/material.css') }}" />
 
     <link rel="stylesheet" href="{{ asset('backend/css/style.css') }}" id="main-style-link" />
     <link rel="stylesheet" href="{{ asset('backend/css/style-preset.css') }}" />

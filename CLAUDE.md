@@ -61,7 +61,7 @@ Every group has a named `throttle:` limiter (see Security). `{id}` params use `-
 - Validates inline with `$request->validate([...])`. These rules differ from the API FormRequests.
 - **Panel access by role** (`role:` middleware in `routes/backend.php`; the sidebar's `visible` flags in `layouts/backend.blade.php` and the dashboard's `canSeeActivity` must match): Staff / Roles / Permissions, Customers, Activity Logs and System Health = `admin,developer`; transit data and the Suggestion Hub = `admin,developer,staff`; dashboard and profile = any staff login. A staff member with no role sees only the dashboard and profile. Put a new module inside the matching group.
 - Standard route set per module (`routes/backend.php`, `auth:staff` session guard, names `backend.x.*`):
-  `index` (view), `datatable`, `form/{id?}` (modal HTML), `store`, `update/{id}` (PUT), `toggle-status/{id}` (PATCH), `destroy/{id}`, plus `search` (select2) and `import`, `import-preview`, `import-commit` for locations.
+  `index` (view), `datatable`, `form/{id?}` (modal HTML), `store`, `update/{id}` (PUT), `toggle-status/{id}` (PATCH), `destroy/{id}`, plus `search` (select2) and `import` (preview page) and `import-commit` for locations (both run `validateImport`, via `Services/Concerns/ChecksImportRows`; the save re-checks the posted rows and saves all or nothing).
 - `datatable` does `DataTables::of($service->list($filters, 1000)->getCollection())`, with `addColumn` HTML for the status switch and action buttons, then `rawColumns`.
 - Writes return `response()->json(['message' => '...'])`. The front end calls `CRUD.open(id)`, `CRUD.delete(id)` and `toggleActive(url)` (defined in `resources/views/layouts/backend.blade.php`).
 
@@ -120,7 +120,7 @@ Every group has a named `throttle:` limiter (see Security). `{id}` params use `-
 - `public $dontLog = [...]` keeps fields out of the audit log (e.g. `is_active`, `pin`, `password`).
 - Enums live in `app/Enums` (`SuggestionStatus`, `SuggestionType`, `RewardActivityType`). Models cast to them.
 - `Schema::defaultStringLength(191)` is set in `AppServiceProvider::boot()`.
-- Auto codes come from the global helper `generateUniqueCode($name, Model::class, 'code')` in `app/Helpers.php`, which applies the Kerala district overrides (TVM, EKM, CLT…). Bus numbers go through `BusService::normalizeBusNumber()` / `formatBusNumber()` (`INDIAN_BUS_NUMBER_REGEX`).
+- `getKeralaDistricts()` in `app/Helpers.php` lists the Kerala districts and their codes (TVM, EKM, CLT…), used by `DistrictSeeder`. Bus numbers go through `BusService::normalizeBusNumber()` / `formatBusNumber()` (`INDIAN_BUS_NUMBER_REGEX`).
 
 ### Transactions
 - Wrap multi-row or multi-table writes in `DB::transaction(function () { ... })` inside the **Service**, as in `TransitRouteService::create/update/delete` and `RouteNodeService::create/update/delete`.

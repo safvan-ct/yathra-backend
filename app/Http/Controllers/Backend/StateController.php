@@ -127,10 +127,12 @@ class StateController extends Controller
 
     public function importCommit(Request $request)
     {
-        $data = json_decode($request->input('data'), true);
+        // The rows went through the browser, so check them again. All or nothing.
+        ['valid' => $data, 'invalid' => $invalid] = $this->stateService->checkPostedRows($request->input('data'));
+        if ($invalid || ! $data) {
+            $message = $invalid ? count($invalid) . ' rows are not valid. Nothing was saved. Please upload the file again.' : 'No valid data to import';
 
-        if (empty($data)) {
-            return redirect()->back()->with('error', 'No valid data to import');
+            return redirect()->route('backend.states.index')->with('error', $message);
         }
 
         $this->stateService->bulkStore($data);

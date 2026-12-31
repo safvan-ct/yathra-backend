@@ -91,7 +91,6 @@ Route::prefix('backend')->name('backend.')->middleware(['auth:staff'])->group(fu
 
                 // Import Routes
                 Route::post('/import', [$controller, 'import'])->name('import');
-                Route::post('/import-preview', [$controller, 'importPreview'])->name('import.preview');
                 Route::post('/import-commit', [$controller, 'importCommit'])->name('import.commit');
             });
         }

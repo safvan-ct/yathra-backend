@@ -2,9 +2,12 @@
 namespace App\Services;
 
 use App\Repositories\Interfaces\StateRepositoryInterface;
+use App\Services\Concerns\ChecksImportRows;
 
 class StateService
 {
+    use ChecksImportRows;
+
     public function __construct(
         protected StateRepositoryInterface $stateRepository
     ) {}
@@ -39,30 +42,14 @@ class StateService
 
     public function validateImport(array $rows)
     {
-        $results = ['valid' => [], 'invalid' => []];
+        $results = $this->checkRows($rows, [
+            'name'       => 'required|string|max:255|not_regex:/[<>]/|unique:states,name',
+            'local_name' => 'nullable|string|max:255|not_regex:/[<>]/',
+            'code'       => 'required|string|max:5|unique:states,code',
+        ]);
 
-        foreach ($rows as $index => $row) {
-            $errors = [];
-            if (empty($row['name'])) {
-                $errors[] = "Name is required";
-            }
-            if (empty($row['code'])) {
-                $errors[] = "Code is required";
-            }
-
-            if (count($errors) > 0) {
-                $row['errors']        = $errors;
-                $results['invalid'][] = $row;
-            } else {
-                $results['valid'][] = [
-                    'name'       => $row['name'],
-                    'local_name' => $row['local_name'] ?? $row['name'],
-                    'code'       => strtoupper($row['code']),
-                    'is_active'  => true,
-                    'created_at' => now()->format('Y-m-d H:i:s'),
-                    'updated_at' => now()->format('Y-m-d H:i:s'),
-                ];
-            }
+        foreach ($results['valid'] as &$row) {
+            $row['code'] = strtoupper($row['code']);
         }
 
         return $results;

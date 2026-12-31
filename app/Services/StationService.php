@@ -2,9 +2,12 @@
 namespace App\Services;
 
 use App\Repositories\Interfaces\StationRepositoryInterface;
+use App\Services\Concerns\ChecksImportRows;
 
 class StationService
 {
+    use ChecksImportRows;
+
     public function __construct(
         protected StationRepositoryInterface $stationRepository
     ) {}
@@ -36,40 +39,25 @@ class StationService
 
     public function validateImport(array $rows)
     {
-        $results = ['valid' => [], 'invalid' => []];
-
-        foreach ($rows as $index => $row) {
-            $errors = [];
-            if (empty($row['name'])) {
-                $errors[] = "Name is required";
-            }
-            if (empty($row['city_id'])) {
-                $errors[] = "City ID is required";
-            }
-
-            if (count($errors) > 0) {
-                $row['errors']        = $errors;
-                $results['invalid'][] = $row;
-            } else {
-                $results['valid'][] = [
-                    'name'       => $row['name'],
-                    'local_name' => $row['local_name'] ?? $row['name'],
-                    'city_id'    => $row['city_id'],
-                    'latitude'   => $row['latitude'] ?? null,
-                    'longitude'  => $row['longitude'] ?? null,
-                    'is_active'  => true,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-            }
-        }
-
-        return $results;
+        return $this->checkRows($rows, [
+            'name'       => 'required|string|max:255|not_regex:/[<>]/',
+            'local_name' => 'nullable|string|max:255|not_regex:/[<>]/',
+            'city_id'    => 'required|integer|exists:cities,id',
+            'latitude'   => 'nullable|numeric|between:-90,90',
+            'longitude'  => 'nullable|numeric|between:-180,180',
+        ]);
     }
 
     public function bulkStore(array $data)
     {
-        return $this->stationRepository->bulkCreate($data);
+        // The CSV says latitude / longitude; the columns are lat / long.
+        return $this->stationRepository->bulkCreate(array_map(function (array $row) {
+            $row['lat']  = $row['latitude'];
+            $row['long'] = $row['longitude'];
+            unset($row['latitude'], $row['longitude']);
+
+            return $row;
+        }, $data));
     }
 
     public function toggleStatus(int $id, string $column = 'is_active')

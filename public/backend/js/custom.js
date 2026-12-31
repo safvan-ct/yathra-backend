@@ -13,66 +13,6 @@ toastr.options = {
     timeOut: 5000, // 5 seconds
 };
 
-// Data Create /Update
-function storeData(data, url, method, table = "dataTable") {
-    toastr.clear();
-    showLoader();
-
-    $.ajax({
-        url: url,
-        type: method,
-        data: data,
-        success: function (res, status) {
-            if (status == "success") {
-                toastr.success(res.message);
-                $(".createUpdate").modal("hide");
-                $(`#${table}`).DataTable().ajax.reload(null, false);
-            } else {
-                toastr.error(res.message || "An unexpected error occurred");
-            }
-        },
-        error: function (xhr, status, error) {
-            toastr.error(
-                xhr.responseJSON?.message || "Server error. Please try again."
-            );
-        },
-        complete: function () {
-            hideLoader();
-        },
-    });
-}
-
-// Data Delete
-async function deleteItem(url, token, table = "dataTable") {
-    if (!(await YDialog.confirm({ title: "Delete this item?", message: "This can't be undone." }))) return;
-
-    showLoader();
-    toastr.clear();
-
-    try {
-        const response = await fetch(url, {
-            method: "DELETE",
-            headers: {
-                "X-CSRF-TOKEN": token,
-                Accept: "application/json",
-            },
-        });
-
-        const res = await response.json();
-        hideLoader();
-
-        if (!response.ok) {
-            throw new Error(res.message || "An unexpected error occurred");
-        }
-
-        toastr.success(res.message);
-        $(`#${table}`).DataTable().ajax.reload(null, false);
-    } catch (error) {
-        hideLoader();
-        toastr.error(error.message || "Oops! Something went wrong.");
-    }
-}
-
 // Status Change
 function updateStatus(url, token, table = "dataTable") {
     toastr.clear();

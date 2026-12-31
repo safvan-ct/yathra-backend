@@ -2,9 +2,12 @@
 namespace App\Services;
 
 use App\Repositories\Interfaces\CityRepositoryInterface;
+use App\Services\Concerns\ChecksImportRows;
 
 class CityService
 {
+    use ChecksImportRows;
+
     public function __construct(
         protected CityRepositoryInterface $cityRepository
     ) {}
@@ -36,39 +39,12 @@ class CityService
 
     public function validateImport(array $rows)
     {
-        $results = ['valid' => [], 'invalid' => []];
-
-        foreach ($rows as $index => $row) {
-            $errors = [];
-            if (empty($row['name'])) {
-                $errors[] = "Name is required";
-            }
-
-            if (empty($row['state_id'])) {
-                $errors[] = "State ID is required";
-            }
-
-            if (empty($row['district_id'])) {
-                $errors[] = "District ID is required";
-            }
-
-            if (count($errors) > 0) {
-                $row['errors']        = $errors;
-                $results['invalid'][] = $row;
-            } else {
-                $results['valid'][] = [
-                    'name'        => $row['name'],
-                    'local_name'  => $row['local_name'] ?? $row['name'],
-                    'code'        => $row['code'],
-                    'district_id' => $row['district_id'],
-                    'is_active'   => true,
-                    'created_at'  => now()->format('Y-m-d H:i:s'),
-                    'updated_at'  => now()->format('Y-m-d H:i:s'),
-                ];
-            }
-        }
-
-        return $results;
+        return $this->checkRows($rows, [
+            'name'        => 'required|string|max:255|not_regex:/[<>]/',
+            'local_name'  => 'nullable|string|max:255|not_regex:/[<>]/',
+            'code'        => 'nullable|string|max:5|unique:cities,code',
+            'district_id' => 'required|integer|exists:districts,id',
+        ]);
     }
 
     public function bulkStore(array $data)

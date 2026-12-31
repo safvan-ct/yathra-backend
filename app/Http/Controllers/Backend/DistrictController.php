@@ -143,9 +143,12 @@ class DistrictController extends Controller
 
     public function importCommit(Request $request)
     {
-        $data = json_decode($request->input('data'), true);
-        if (empty($data)) {
-            return redirect()->back()->with('error', 'No valid data to import');
+        // The rows went through the browser, so check them again. All or nothing.
+        ['valid' => $data, 'invalid' => $invalid] = $this->districtService->checkPostedRows($request->input('data'));
+        if ($invalid || ! $data) {
+            $message = $invalid ? count($invalid) . ' rows are not valid. Nothing was saved. Please upload the file again.' : 'No valid data to import';
+
+            return redirect()->route('backend.districts.index')->with('error', $message);
         }
 
         $this->districtService->bulkStore($data);
