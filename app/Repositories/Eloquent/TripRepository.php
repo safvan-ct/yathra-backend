@@ -10,6 +10,9 @@ class TripRepository implements TripRepositoryInterface
 {
     private const RELATIONS = ['bus.operator', 'depot.operator', 'route.origin', 'route.destination', 'specialDates'];
 
+    /** Length of the whole trip in seconds; an arrival before the departure is after midnight. */
+    private const TRIP_SECONDS = "TIME_TO_SEC(IF(ts.arrival_time >= ts.departure_time, TIMEDIFF(ts.arrival_time, ts.departure_time), TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)))";
+
     public function paginate(array $filters = [], int $perPage = 15)
     {
         $query = Trip::query()->with(self::RELATIONS);
@@ -147,11 +150,20 @@ class TripRepository implements TripRepositoryInterface
                 ->orWhere(fn ($d) => $d->whereNull('ts.bus_id')->where('ts.is_active', true)->where('dep.is_active', true)->whereNull('dep.deleted_at')));
     }
 
+    /**
+     * Trips from one station to another, with times estimated from the trip's average speed (no waiting at stops).
+     * Upcoming first (or left in the last 15 minutes), then the earlier ones; each by departure at $from.
+     */
     public function tripBusesWithoutWait(int $from, int $to)
     {
         $now      = now();
         $dayIndex = $now->dayOfWeek;
         $time     = $now->subMinutes(15)->format('H:i:s');
+
+        $kmPerSecond = '(r.distance / NULLIF(' . self::TRIP_SECONDS . ', 0))';
+        $timeAt      = fn (string $node) => "ADDTIME(ts.departure_time, SEC_TO_TIME({$node}.distance_from_origin / {$kmPerSecond}))";
+        $tripKm      = '(rn_to.distance_from_origin - rn_from.distance_from_origin)';
+        $travel      = "(({$tripKm} / r.distance) * " . self::TRIP_SECONDS . ')'; // seconds between the two stations
 
         return DB::table('trips as ts')
             ->leftJoin('buses as b', 'b.id', '=', 'ts.bus_id')
@@ -179,172 +191,17 @@ class TripRepository implements TripRepositoryInterface
                 'dop.name as depot_operator',
                 'r.distance as total_distance_km',
 
-                // distance between the two stations
-                DB::raw("(rn_to.distance_from_origin - rn_from.distance_from_origin) as trip_distance_km"),
-
-                // check if the trip is running today
-                // DB::raw("JSON_EXTRACT(ts.days_of_week, CONCAT('$[', DAYOFWEEK(CURDATE()) - 1, ']')) as is_running_today"),
+                DB::raw("{$tripKm} as trip_distance_km"),
                 DB::raw("JSON_EXTRACT(ts.days_of_week, '$[$dayIndex]') as is_running_today"),
-
-                // total trip seconds
-                // DB::raw("
-                //     TIME_TO_SEC(
-                //         IF(
-                //             ts.arrival_time >= ts.departure_time,
-                //             TIMEDIFF(ts.arrival_time, ts.departure_time),
-                //             TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                //         )
-                //     ) as total_trip_seconds
-                // "),
-
-                // speed (km/h)
-                DB::raw("
-                    ROUND(
-                        (
-                            r.distance /
-                            NULLIF(
-                                TIME_TO_SEC(
-                                    IF(
-                                        ts.arrival_time >= ts.departure_time,
-                                        TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                        TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                                    )
-                                ),
-                            0)
-                        ) * 3600,
-                        2
-                    ) as speed_kmh
-                "),
-
-                // raw departure time (for sorting)
-                DB::raw("
-                    ADDTIME(
-                        ts.departure_time,
-                        SEC_TO_TIME(
-                            rn_from.distance_from_origin /
-                            (
-                                r.distance /
-                                NULLIF(
-                                    TIME_TO_SEC(
-                                        IF(
-                                            ts.arrival_time >= ts.departure_time,
-                                            TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                            TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                                        )
-                                    ),
-                                0)
-                            )
-                        )
-                    ) as departure_time_raw
-                "),
-
-                // formatted departure
-                DB::raw("
-                    DATE_FORMAT(
-                        ADDTIME(
-                            ts.departure_time,
-                            SEC_TO_TIME(
-                                rn_from.distance_from_origin /
-                                (
-                                    r.distance /
-                                    NULLIF(
-                                        TIME_TO_SEC(
-                                            IF(
-                                                ts.arrival_time >= ts.departure_time,
-                                                TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                                TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                                            )
-                                        ),
-                                    0)
-                                )
-                            )
-                        ),
-                        '%h:%i %p'
-                    ) as departure_time
-                "),
-
-                // formatted arrival
-                DB::raw("
-                    DATE_FORMAT(
-                        ADDTIME(
-                            ts.departure_time,
-                            SEC_TO_TIME(
-                                rn_to.distance_from_origin /
-                                (
-                                    r.distance /
-                                    NULLIF(
-                                        TIME_TO_SEC(
-                                            IF(
-                                                ts.arrival_time >= ts.departure_time,
-                                                TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                                TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                                            )
-                                        ),
-                                    0)
-                                )
-                            )
-                        ),
-                        '%h:%i %p'
-                    ) as arrival_time
-                "),
-
-                // time taken to travel between the two stations
-                DB::raw("
-                    SEC_TO_TIME(
-                        (
-                            (rn_to.distance_from_origin - rn_from.distance_from_origin) / r.distance
-                        ) *
-                        TIME_TO_SEC(
-                            IF(
-                                ts.arrival_time >= ts.departure_time,
-                                TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                            )
-                        )
-                    ) as time_taken_raw
-                "),
-
-                DB::raw("
-                    CONCAT(
-                        FLOOR(
-                            (
-                                (
-                                    (rn_to.distance_from_origin - rn_from.distance_from_origin) / r.distance
-                                ) *
-                                TIME_TO_SEC(
-                                    IF(
-                                        ts.arrival_time >= ts.departure_time,
-                                        TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                        TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                                    )
-                                )
-                            ) / 3600
-                        ),
-                        'h ',
-                        FLOOR(
-                            MOD(
-                                (
-                                    (
-                                        (rn_to.distance_from_origin - rn_from.distance_from_origin) / r.distance
-                                    ) *
-                                    TIME_TO_SEC(
-                                        IF(
-                                            ts.arrival_time >= ts.departure_time,
-                                            TIMEDIFF(ts.arrival_time, ts.departure_time),
-                                            TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)
-                                        )
-                                    )
-                                ),
-                                3600
-                            ) / 60
-                        ),
-                        'm'
-                    ) as time_taken
-                "),
+                DB::raw("ROUND({$kmPerSecond} * 3600, 2) as speed_kmh"),
+                DB::raw("{$timeAt('rn_from')} as departure_time_raw"), // for sorting
+                DB::raw("DATE_FORMAT({$timeAt('rn_from')}, '%h:%i %p') as departure_time"),
+                DB::raw("DATE_FORMAT({$timeAt('rn_to')}, '%h:%i %p') as arrival_time"),
+                DB::raw("SEC_TO_TIME({$travel}) as time_taken_raw"),
+                DB::raw("CONCAT(FLOOR({$travel} / 3600), 'h ', FLOOR(MOD({$travel}, 3600) / 60), 'm') as time_taken"),
             ])
 
             ->orderByRaw("CASE WHEN departure_time_raw >= ? THEN 0 ELSE 1 END", [$time])
-            // ->orderByRaw("CASE WHEN departure_time_raw >= SUBTIME(CURTIME(), '00:15:00') THEN 0 ELSE 1 END") // upcoming first, past later
             ->orderBy('departure_time_raw')
             ->orderBy('ts.id') // same time: always the same order
             ->get();
@@ -359,8 +216,7 @@ class TripRepository implements TripRepositoryInterface
     {
         $dayIndex = now()->dayOfWeek;
 
-        // whole-trip seconds (handles an arrival after midnight)
-        $tripSeconds = "TIME_TO_SEC(IF(ts.arrival_time >= ts.departure_time, TIMEDIFF(ts.arrival_time, ts.departure_time), TIMEDIFF(ADDTIME(ts.arrival_time, '24:00:00'), ts.departure_time)))";
+        $tripSeconds = self::TRIP_SECONDS;
         // time at the station, wrapped past midnight, as a TIME
         $atStation = "SEC_TO_TIME(MOD(TIME_TO_SEC(ts.departure_time) + ROUND(rn.distance_from_origin / NULLIF(r.distance, 0) * {$tripSeconds}), 86400))";
 
